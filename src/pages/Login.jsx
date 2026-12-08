@@ -53,8 +53,7 @@ export default function Login() {
     <main className="min-h-screen bg-[#f3efe7] px-4 py-8 text-slate-900 md:flex md:items-center md:justify-center">
       <div className="mx-auto w-full max-w-md rounded-[28px] border border-slate-300 bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.12)] md:p-7">
         <div className="mb-6 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">Persatuan Pemandu Pelancong Bandar dan Alam Semula Jadi Johor (JCNTGA)</p>
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">Guide Access</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Guide Access</h1>
           <p className="mt-2 text-sm text-slate-700">Sign in to continue to your member or admin workspace.</p>
         </div>
 
@@ -105,13 +104,6 @@ export default function Login() {
             {isSubmitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
-
-        <footer className="mt-6 text-center text-xs text-slate-700">
-          <p>Registration PPM-042-01-26012012</p>
-          <p>01-04, Blok F, Jalan Molek 3/19, Taman Molek, 81100 Johor Bahru, Johor</p>
-          <p>jcntga@gmail.com</p>
-          <p>MOTAC license renewal and CTRE courses. Nature guides need 2 CTRE per year and city guides need 3 CTRE per year.</p>
-        </footer>
       </div>
     </main>
   );
