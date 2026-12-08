@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { generateReceipt } from '../lib/receipts.js';
 import { PROOF_BUCKET, getCurrentProfile, supabase } from '../lib/supabase.js';
 import AdminCourses from './AdminCourses';
 
@@ -51,10 +52,14 @@ export default function AdminDashboard() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [receiptFailures, setReceiptFailures] = useState({});
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewTitle, setPreviewTitle] = useState('');
   const [previewIsPdf, setPreviewIsPdf] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
+  const [guideLicense, setGuideLicense] = useState('');
+  const [savingGuideLicense, setSavingGuideLicense] = useState(false);
+  const [guideLicenseFeedback, setGuideLicenseFeedback] = useState(null);
   const [memberSearch, setMemberSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -190,13 +195,41 @@ export default function AdminDashboard() {
       }
 
       const proofPath = renewal?.proof_path || '';
-      setPreviewTitle(`${renewal.profiles?.full_name || 'Member'} receipt`);
+      setPreviewTitle(`${renewal.profiles?.full_name || 'Member'} payment proof`);
       setPreviewUrl(data?.signedUrl || '');
       setPreviewIsPdf(/\.pdf$/i.test(proofPath));
     } catch (err) {
       setError(err.message || 'Unable to load the payment receipt.');
     }
   };
+
+  async function publishReceipt(renewalId, memberName) {
+    try {
+      await generateReceipt(renewalId);
+      setReceiptFailures((failures) => {
+        const remaining = { ...failures };
+        delete remaining[renewalId];
+        return remaining;
+      });
+      setSuccess(`Approved ${memberName}'s renewal and issued the official receipt.`);
+    } catch (error) {
+      setSuccess('');
+      setReceiptFailures((failures) => ({
+        ...failures,
+        [renewalId]: { memberName, message: error.message },
+      }));
+    }
+  }
+
+  async function retryReceipt(renewalId, memberName) {
+    setBusyId(renewalId);
+    setSuccess('');
+    try {
+      await publishReceipt(renewalId, memberName);
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   const handleApprove = async (renewal) => {
     setError('');
@@ -212,14 +245,44 @@ export default function AdminDashboard() {
         throw approveError;
       }
 
-      setSuccess(`Approved ${renewal.profiles?.full_name || 'member'} renewal.`);
-      await Promise.all([loadPendingRenewals(), loadMembers()]);
+      const memberName = renewal.profiles?.full_name || 'the member';
+      setSuccess(`Approved ${memberName}'s renewal. Generating the official receipt…`);
+      await Promise.all([publishReceipt(renewal.id, memberName), loadPendingRenewals(), loadMembers()]);
     } catch (err) {
       setError(err.message || 'Unable to approve this renewal.');
     } finally {
       setBusyId(null);
     }
   };
+
+  function openMemberDetails(member) {
+    setSelectedMember(member);
+    setGuideLicense(member.guide_license_no ?? '');
+    setGuideLicenseFeedback(null);
+  }
+
+  async function saveGuideLicense(event) {
+    event.preventDefault();
+    const memberId = selectedMember.id;
+    setSavingGuideLicense(true);
+    setGuideLicenseFeedback(null);
+    try {
+      const { data, error: updateError } = await supabase.from('profiles')
+        .update({ guide_license_no: guideLicense.trim() || null })
+        .eq('id', memberId)
+        .select('guide_license_no')
+        .single();
+      if (updateError) throw updateError;
+      setMembers((rows) => rows.map((row) => row.id === memberId ? { ...row, ...data } : row));
+      setSelectedMember((member) => ({ ...member, ...data }));
+      setGuideLicense(data.guide_license_no ?? '');
+      setGuideLicenseFeedback({ message: 'Guide license saved.' });
+    } catch {
+      setGuideLicenseFeedback({ message: 'Unable to save the guide license. Please try again.', error: true });
+    } finally {
+      setSavingGuideLicense(false);
+    }
+  }
 
   const handleReject = async (renewal) => {
     const reason = window.prompt('Enter a reason for rejecting this renewal request:');
@@ -331,10 +394,26 @@ export default function AdminDashboard() {
         ) : null}
 
         {success ? (
-          <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+          <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
             {success}
           </div>
         ) : null}
+
+        {Object.entries(receiptFailures).map(([renewalId, { memberName, message }]) => (
+          <div key={renewalId} className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <p role="alert">
+              <strong>{memberName} · Renewal approved. Receipt generation failed.</strong> {message}
+            </p>
+            <button
+              type="button"
+              disabled={busyId !== null}
+              onClick={() => retryReceipt(renewalId, memberName)}
+              className="min-h-[44px] rounded-xl border border-amber-600 px-3 py-2 font-bold disabled:opacity-50"
+            >
+              {busyId === renewalId ? 'Retrying…' : 'Retry receipt'}
+            </button>
+          </div>
+        ))}
 
         {activeTab === 'Courses' && profile?.role === 'admin' && <AdminCourses />}
 
@@ -402,13 +481,13 @@ export default function AdminDashboard() {
                           onClick={() => handleViewReceipt(renewal)}
                           className="min-h-[48px] flex-1 rounded-xl border-2 border-blue-800 bg-blue-100 px-4 py-3 text-sm font-bold text-blue-900 transition hover:bg-blue-200"
                         >
-                          View Receipt
+                          View Payment Proof
                         </button>
 
                         <button
                           type="button"
                           onClick={() => handleApprove(renewal)}
-                          disabled={busyId === renewal.id}
+                          disabled={busyId !== null}
                           className="min-h-[48px] flex-1 rounded-xl border-2 border-emerald-700 bg-emerald-100 px-4 py-3 text-sm font-bold text-emerald-900 transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-70"
                         >
                           {busyId === renewal.id ? 'Working...' : 'Approve'}
@@ -417,7 +496,7 @@ export default function AdminDashboard() {
                         <button
                           type="button"
                           onClick={() => handleReject(renewal)}
-                          disabled={busyId === renewal.id}
+                          disabled={busyId !== null}
                           className="min-h-[48px] flex-1 rounded-xl border-2 border-red-700 bg-red-100 px-4 py-3 text-sm font-bold text-red-900 transition hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-70"
                         >
                           {busyId === renewal.id ? 'Working...' : 'Reject'}
@@ -497,7 +576,7 @@ export default function AdminDashboard() {
                           <td className="rounded-r-xl border border-slate-200 px-3 py-3">
                             <button
                               type="button"
-                              onClick={() => setSelectedMember(member)}
+                              onClick={() => openMemberDetails(member)}
                               className="min-h-[44px] rounded-xl border-2 border-slate-800 bg-slate-900 px-3 py-2 text-xs font-bold text-white"
                             >
                               View Details
@@ -526,7 +605,7 @@ export default function AdminDashboard() {
                   rel="noreferrer"
                   className="text-sm font-semibold text-blue-700 underline underline-offset-2"
                 >
-                  Open Receipt in New Tab
+                  Open Payment Proof in New Tab
                 </a>
                 <button
                   type="button"
@@ -560,6 +639,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSelectedMember(null)}
+                disabled={savingGuideLicense}
                 className="min-h-[44px] rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-800"
               >
                 Close
@@ -571,6 +651,34 @@ export default function AdminDashboard() {
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Full Name</p>
                 <p className="mt-2 text-base font-semibold text-slate-900">{selectedMember.full_name || '—'}</p>
               </div>
+
+              <form onSubmit={saveGuideLicense} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <label htmlFor="guide-license" className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                  Guide License No. (optional)
+                </label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    id="guide-license"
+                    value={guideLicense}
+                    onChange={(event) => setGuideLicense(event.target.value)}
+                    maxLength={80}
+                    disabled={savingGuideLicense}
+                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingGuideLicense || guideLicense.trim() === (selectedMember.guide_license_no ?? '')}
+                    className="min-h-[44px] rounded-xl bg-slate-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-50"
+                  >
+                    {savingGuideLicense ? 'Saving…' : 'Save license'}
+                  </button>
+                </div>
+                {guideLicenseFeedback && (
+                  <p role={guideLicenseFeedback.error ? 'alert' : 'status'} className={`mt-2 text-sm ${guideLicenseFeedback.error ? 'text-red-700' : 'text-emerald-800'}`}>
+                    {guideLicenseFeedback.message}
+                  </p>
+                )}
+              </form>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Home Address</p>

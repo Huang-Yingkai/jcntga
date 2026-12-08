@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { downloadReceipt, generateReceipt, listReceiptRenewals } from '../lib/receipts.js';
 
 const PROFILE_LOAD_ERROR = 'Unable to load your profile. Please refresh the page or sign in again.';
 
-function formatDate(value) {
+function formatDate(value, timeZone) {
   if (!value) return 'Not set';
 
   const date = new Date(value);
@@ -13,12 +14,90 @@ function formatDate(value) {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone,
   }).format(date);
 }
 
 function formatStatus(value) {
   if (!value) return 'Unknown';
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function OfficialReceipts({ userId }) {
+  const [renewals, setRenewals] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [busyId, setBusyId] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    listReceiptRenewals(userId).then(
+      (rows) => { if (active) setRenewals(rows); },
+      () => { if (active) setLoadError('Unable to load your official receipts. Refresh to try again.'); },
+    );
+    return () => { active = false; };
+  }, [userId]);
+
+  async function handleReceipt(renewal, action) {
+    setBusyId(renewal.id);
+    setFeedback(null);
+    try {
+      if (action === 'download') {
+        await downloadReceipt(renewal.receipt);
+      } else {
+        const receipt = await generateReceipt(renewal.id, action === 'regenerate');
+        setRenewals((rows) => rows.map((row) => row.id === renewal.id ? { ...row, receipt } : row));
+        setFeedback({ id: renewal.id, message: 'Official receipt is ready to download.' });
+      }
+    } catch (error) {
+      setFeedback({ id: renewal.id, message: error.message, error: true });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const buttonStyle = 'min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50';
+
+  return (
+    <section aria-labelledby="official-receipts-heading" className="mt-6 rounded-2xl border border-slate-300 bg-white p-4">
+      <h2 id="official-receipts-heading" className="text-lg font-extrabold">Official receipts</h2>
+      {loadError && <p role="alert" className="mt-3 text-sm text-red-700">{loadError}</p>}
+      {!loadError && renewals === null && <p role="status" className="mt-3 text-sm">Loading receipts…</p>}
+      {renewals?.length === 0 && <p className="mt-3 text-sm text-slate-700">Receipts are available after a renewal is approved.</p>}
+      {renewals?.map((renewal) => (
+        <article key={renewal.id} className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <h3 className="font-bold">{renewal.years}-Year Membership Renewal</h3>
+          <p className="mt-1 break-words text-sm text-slate-700">
+            {renewal.receipt?.receipt_number || (renewal.reviewed_at
+              ? `Approved ${formatDate(renewal.reviewed_at, 'Asia/Kuala_Lumpur')}`
+              : 'Approval date unavailable')}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {renewal.receipt ? (
+              <>
+                <button type="button" disabled={busyId !== null} className={`${buttonStyle} bg-slate-900 text-white`} onClick={() => handleReceipt(renewal, 'download')}>
+                  Download PDF
+                </button>
+                <button type="button" disabled={busyId !== null} className={buttonStyle} onClick={() => handleReceipt(renewal, 'regenerate')}>
+                  Regenerate PDF
+                </button>
+              </>
+            ) : (
+              <button type="button" disabled={busyId !== null} className={`${buttonStyle} bg-slate-900 text-white`} onClick={() => handleReceipt(renewal, 'generate')}>
+                Generate receipt
+              </button>
+            )}
+          </div>
+          {busyId === renewal.id && <p role="status" className="mt-2 text-sm">Working…</p>}
+          {feedback?.id === renewal.id && (
+            <p role={feedback.error ? 'alert' : 'status'} className={`mt-2 text-sm ${feedback.error ? 'text-red-700' : 'text-emerald-800'}`}>
+              {feedback.message}
+            </p>
+          )}
+        </article>
+      ))}
+    </section>
+  );
 }
 
 export default function Dashboard() {
@@ -157,6 +236,7 @@ export default function Dashboard() {
             Renew Membership
           </Link>
         </section>
+        {profile.id && profile.role === 'member' && <OfficialReceipts key={profile.id} userId={profile.id} />}
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 border-t border-slate-300 bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur-sm">

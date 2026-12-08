@@ -114,7 +114,7 @@ export default function Vault() {
         throw new Error('The browser blocked the new tab.');
       }
 
-      const url = await getViewUrl(receipt[RECEIPT_COLUMN]);
+      const url = await getViewUrl(receipt[RECEIPT_COLUMN], receipt.bucket);
       if (!url) {
         throw new Error('A signed receipt URL was not returned.');
       }
@@ -136,8 +136,10 @@ export default function Vault() {
     setError('');
 
     try {
-      const fileName = `JCNTGA-receipt-${getFileDate(receipt.created_at)}-${String(receipt.id).slice(0, 8)}.pdf`;
-      const url = await getDownloadUrl(receipt[RECEIPT_COLUMN], fileName);
+      const fileName = receipt.receipt_number
+        ? `${receipt.receipt_number}.pdf`
+        : `JCNTGA-receipt-${getFileDate(receipt.created_at)}-${String(receipt.id).slice(0, 8)}.pdf`;
+      const url = await getDownloadUrl(receipt[RECEIPT_COLUMN], fileName, receipt.bucket);
       if (!url) {
         throw new Error('A signed receipt URL was not returned.');
       }

@@ -50,6 +50,10 @@ select pg_temp.check(pg_temp.fails($q$update public.profiles set role = 'admin' 
                      'member cannot make self admin');
 select pg_temp.check(pg_temp.fails($q$update public.profiles set membership_expiry = '2099-01-01' where id = auth.uid()$q$),
                      'member cannot change own expiry date');
+select pg_temp.check(pg_temp.fails($q$update public.profiles set guide_license_no = 'TG-FAKE' where id = auth.uid()$q$),
+                     'member cannot set their own guide license');
+select pg_temp.check(pg_temp.fails($q$select public.prepare_official_receipt(null, auth.uid())$q$),
+                     'only the receipt service can invoke preparation directly');
 select pg_temp.check(pg_temp.fails($q$update public.profiles set ic_number = 'abc' where id = auth.uid()$q$),
                      'US02 AC2 (server side): invalid IC number rejected');
 
@@ -89,12 +93,14 @@ select pg_temp.check((select count(*) = 3 from public.profiles), 'admin sees all
 select pg_temp.check((select count(*) = 1 from public.renewals where status = 'pending'), 'US03 AC2: renewal appears in Pending Approvals');
 select pg_temp.check((select count(*) = 1 from storage.objects), 'admin can open payment proof');
 
+update public.profiles set guide_license_no = 'TG-1000' where email = 'member1@test.jcntga.dev';
 select public.approve_renewal((select id from public.renewals where status = 'pending' limit 1));
 select pg_temp.check((select membership_status = 'active' and membership_expiry = (current_date + 10 + interval '2 years')::date
                         from public.profiles where email = 'member1@test.jcntga.dev'),
                      'US03 AC3: approve sets Active and extends expiry by 2 years from current expiry');
 select pg_temp.check(pg_temp.fails($q$select public.approve_renewal((select id from public.renewals limit 1))$q$),
                      'cannot approve the same renewal twice');
+select pg_temp.check((select count(*) = 0 from public.receipts), 'admin cannot read reserved receipt metadata');
 reset role;
 
 -- reject path: member2 submits, admin rejects with reason
@@ -136,11 +142,13 @@ select pg_temp.check((select count(*) = 1
                          and proof_path = '00000000-0000-0000-0000-000000000001/normal-submission.jpg'
                          and receipt_path is null),
                      'member submission without receipt_path still works');
-select pg_temp.check(pg_temp.fails($q$
+with changed as (
   update public.renewals
      set receipt_path = '00000000-0000-0000-0000-000000000001/receipt.pdf'
    where member_id = auth.uid()
-$q$), 'member cannot update receipt_path');
+   returning id
+)
+select pg_temp.check((select count(*) = 0 from changed), 'member cannot update receipt_path');
 reset role;
 
 set role authenticated;
@@ -184,5 +192,82 @@ select pg_temp.check((select count(*) = 2
                      'admin can read both member receipts');
 reset role;
 
+-- One snapshot is reserved during approval and cannot be changed by the member.
+select pg_temp.check((
+  select count(*) = 1 and bool_and(
+    user_id = '00000000-0000-0000-0000-000000000001'
+    and ready_at is null and payer_name = 'Ali' and guide_license_no = 'TG-1000'
+    and years = 2 and amount_rm = 200 and approved_at = (
+      select reviewed_at from public.renewals where id = renewal_id
+    )
+  ) from public.receipts
+), 'only the approved renewal has a reserved receipt, with the approved data');
+
+insert into storage.objects (bucket_id, name)
+select 'official-receipts', storage_path from public.receipts;
+insert into storage.objects (bucket_id, name)
+values ('official-receipts', '00000000-0000-0000-0000-000000000001/unlinked.pdf');
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.check((select count(*) = 0 from public.receipts), 'owner cannot read the receipt before publication');
+select pg_temp.check((select count(*) = 0 from storage.objects where bucket_id = 'official-receipts'),
+                     'owner cannot download an unpublished PDF or an unlinked object');
+select pg_temp.check(pg_temp.fails($q$update public.receipts set ready_at = now()$q$),
+                     'member cannot publish receipt rows');
+select pg_temp.check(pg_temp.fails($q$insert into storage.objects (bucket_id, name)
+  values ('official-receipts', '00000000-0000-0000-0000-000000000001/self-issued.pdf')$q$),
+                     'member cannot upload official PDFs');
+update public.profiles set full_name = 'Ali Updated' where id = auth.uid();
+reset role;
+
+set role service_role;
+select pg_temp.check((
+  select receipt_number = (public.prepare_official_receipt(renewal_id, user_id)).receipt_number
+  from public.receipts
+), 'preparation retry reuses the original receipt number');
+update public.receipts set ready_at = now() where ready_at is null;
+reset role;
+
+set role authenticated;
+select pg_temp.check((select payer_name = 'Ali' from public.receipts), 'owner sees the published immutable receipt');
+select pg_temp.check((select count(*) = 1 from storage.objects where bucket_id = 'official-receipts'),
+                     'owner can download the published PDF only');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select pg_temp.check((select count(*) = 0 from public.receipts), 'another member cannot read the receipt');
+select pg_temp.check((select count(*) = 0 from storage.objects where bucket_id = 'official-receipts'),
+                     'another member cannot download the PDF');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.check((select count(*) = 1 from public.receipts), 'admin can read the published receipt');
+select pg_temp.check((select count(*) = 1 from storage.objects where bucket_id = 'official-receipts'),
+                     'admin can download the published PDF');
+reset role;
+
+set role anon;
+select pg_temp.check(pg_temp.fails('select 1 from public.receipts'), 'logged-out users cannot read receipts');
+reset role;
+
+-- Legacy approvals are issued on demand, with the date from the original review.
+insert into public.renewals (id, member_id, years, proof_path, status, reviewed_at)
+values
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 1, 'history.jpg', 'approved', '2026-12-08T16:30:00Z'),
+  ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', 1, 'unknown.jpg', 'approved', null),
+  ('10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 1, 'pending.jpg', 'pending', null);
+
+set role service_role;
+select pg_temp.check((
+  select receipt_number like 'JCNTGA-RCP-20261209-%' and guide_license_no is null
+  from public.prepare_official_receipt('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002')
+), 'legacy approval uses Kuala Lumpur date and allows a missing license');
+select pg_temp.check(pg_temp.fails($q$select public.prepare_official_receipt(
+  '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001')$q$),
+  'receipt service rejects a different member as the actor');
+select pg_temp.check(pg_temp.fails($q$select public.prepare_official_receipt(
+  '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002')$q$),
+  'legacy approval without a review date cannot issue a receipt');
+select pg_temp.check(pg_temp.fails($q$select public.prepare_official_receipt(
+  '10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002')$q$),
+  'pending renewal cannot issue a receipt');
+reset role;
 \o
 \echo ALL CHECKS PASSED

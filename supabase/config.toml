@@ -1,0 +1,6 @@
+project_id = "jcntga"
+
+[functions.generate-receipt]
+# The function verifies the caller's bearer token with Supabase Auth.
+verify_jwt = false
+static_files = ["./functions/generate-receipt/fonts/*.ttf"]

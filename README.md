@@ -10,7 +10,7 @@ Supabase backend for US01–US03: database schema, login roles, Row-Level Securi
 | US03 | Approve / reject functions (optional helper) | `supabase/migrations/004_review_functions.sql` |
 | – | Security hardening | `supabase/migrations/005_security_hardening.sql` |
 
-The migrations are **already applied** to the team's Supabase project. You do not need to run them again.
+The Sprint 1 migrations (`001` through `005`) are already applied to the team's Supabase project. Apply `009_official_receipts.sql` after the Digital Vault migration (`008`) when rolling out official receipts.
 
 ## Getting started (teammates)
 
@@ -93,7 +93,7 @@ Generate `requestId` with `crypto.randomUUID()` once per submission and reuse it
 ## Setting up a new Supabase project (only if we ever need to start over)
 
 1. supabase.com → New project (Region: Singapore).
-2. SQL Editor → run `001` to `005` in `supabase/migrations/` in order.
+2. SQL Editor → run the files in `supabase/migrations/` in order.
 3. Authentication → Users → add the two test accounts (tick Auto Confirm User), then run `supabase/seed.sql`.
 4. Project Settings → API → copy the Project URL and anon key into `.env`.
 
@@ -103,3 +103,37 @@ Generate `requestId` with `crypto.randomUUID()` once per submission and reuse it
 2. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under Environment Variables.
 3. Deploy. Every push to `main` deploys automatically; pull requests get a preview link (staging).
 4. In Supabase → Authentication → URL Configuration, add the Vercel URL to Site URL / Redirect URLs.
+
+## Official renewal receipts
+
+Approving a renewal through the admin dashboard reserves a receipt and attempts to publish its PDF. If publication fails, use **Retry receipt** in the approval screen. Members can also generate or regenerate an approved renewal's PDF from **Official receipts** on their dashboard. Older approvals are issued on demand using their recorded approval date. If that date is missing, verify it against the original review record before correcting the renewal.
+
+The transaction date on the PDF is the date of approval in Malaysia. Admins can enter a guide license number under **Member Directory → View Details**. A missing number prints as **Not on file**. Receipt details are captured at approval or at first generation for older renewals. If the account has no payer name, the member must fill in their profile before the receipt can be issued. Regeneration uses the saved details and retains the same receipt number and file path.
+
+### Digital Vault (US06)
+
+The Digital Vault shows both existing PDFs backed by `renewals.receipt_path` in the private `receipts` bucket and published US05 PDFs backed by `public.receipts` in the private `official-receipts` bucket. Use the signed-in member's Supabase client to list or download either kind of PDF. For US05, `created_at` is the reservation timestamp and `ready_at` is the first successful publication timestamp.
+
+```js
+const { data: receipts, error } = await supabase.from('receipts')
+  .select('renewal_id, storage_path, receipt_number, user_id, created_at')
+  .eq('user_id', user.id)
+  .not('ready_at', 'is', null)
+  .order('created_at', { ascending: false });
+if (error) throw error;
+
+// Use the receipt selected in the vault. Save the Blob as receipt_number + '.pdf'.
+const { data: pdf, error: downloadError } = await supabase.storage
+  .from('official-receipts')
+  .download(receipt.storage_path);
+if (downloadError) throw downloadError;
+```
+
+### Verification and rollout
+
+1. Run the existing SQL checks with `bash tests/run_local.sh`. Run the PDF tests from the repo root with `deno test --allow-read --config supabase/functions/generate-receipt/deno.json supabase/functions/generate-receipt/receipt-pdf_test.ts`.
+2. In a staging Supabase project with migrations through `008` applied, apply `009_official_receipts.sql` and deploy the Edge Function with `supabase functions deploy generate-receipt --project-ref <staging-project-ref>`. Deploy a frontend build connected to that project.
+3. Approve a fictional renewal, then sign in as the member to download and regenerate it. Confirm the guide license, amount, date, and receipt number. Confirm that a second member cannot query the row or download the file.
+4. After staging passes, roll out in the same order on the target project. The Edge Function uses Supabase's server-provided environment variables. The frontend continues to use its existing public Supabase configuration.
+
+The bundled font is a static regular-weight instance of [Noto Sans SC](https://github.com/notofonts/noto-cjk/blob/main/Sans/Variable/TTF/Subset/NotoSansSC-VF.ttf) with the [SIL Open Font License](supabase/functions/generate-receipt/fonts/OFL.txt).
