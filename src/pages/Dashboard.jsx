@@ -160,7 +160,7 @@ export default function Dashboard() {
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 border-t border-slate-300 bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur-sm">
-        <div className="mx-auto grid max-w-md grid-cols-3 gap-2">
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
           <Link
             to="/dashboard"
             className="flex min-h-[52px] flex-col items-center justify-center rounded-xl border-2 border-blue-800 bg-blue-100 text-blue-900 font-bold"
@@ -172,6 +172,12 @@ export default function Dashboard() {
             className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-amber-100 text-amber-900"
           >
             <span className="text-sm font-bold">Renew</span>
+          </Link>
+          <Link
+            to="/vault"
+            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-slate-100 text-slate-900"
+          >
+            <span className="text-sm font-bold">Vault</span>
           </Link>
           <Link
             to="/profile"

@@ -114,5 +114,75 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
 select pg_temp.check((select reject_reason = 'Screenshot is blurry, please re-upload' from public.renewals),
                      'US03 AC4: member sees the reject reason');
 reset role;
+
+-- ===== Receipt path and receipt storage =====
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.check(pg_temp.fails($q$
+  insert into public.renewals (member_id, years, proof_path, receipt_path)
+  values (
+    auth.uid(),
+    1,
+    '00000000-0000-0000-0000-000000000001/proof.jpg',
+    '00000000-0000-0000-0000-000000000001/receipt.pdf'
+  )
+$q$), 'member cannot insert a renewal with receipt_path set');
+
+insert into public.renewals (member_id, years, proof_path)
+values (auth.uid(), 1, '00000000-0000-0000-0000-000000000001/normal-submission.jpg');
+select pg_temp.check((select count(*) = 1
+                        from public.renewals
+                       where member_id = auth.uid()
+                         and proof_path = '00000000-0000-0000-0000-000000000001/normal-submission.jpg'
+                         and receipt_path is null),
+                     'member submission without receipt_path still works');
+select pg_temp.check(pg_temp.fails($q$
+  update public.renewals
+     set receipt_path = '00000000-0000-0000-0000-000000000001/receipt.pdf'
+   where member_id = auth.uid()
+$q$), 'member cannot update receipt_path');
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+update public.renewals
+   set receipt_path = '00000000-0000-0000-0000-000000000001/receipt.pdf'
+ where member_id = '00000000-0000-0000-0000-000000000001'
+   and proof_path = '00000000-0000-0000-0000-000000000001/normal-submission.jpg'
+   and receipt_path is null;
+select pg_temp.check((select count(*) >= 1
+                        from public.renewals
+                       where member_id = '00000000-0000-0000-0000-000000000001'
+                         and receipt_path is not null),
+                     'admin can set receipt_path');
+reset role;
+
+insert into storage.objects (bucket_id, name)
+values
+  ('receipts', '00000000-0000-0000-0000-000000000001/receipt.pdf'),
+  ('receipts', '00000000-0000-0000-0000-000000000002/receipt.pdf');
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.check((select count(*) = 1
+                        from storage.objects
+                       where bucket_id = 'receipts'
+                         and name like '00000000-0000-0000-0000-000000000001/%'),
+                     'member A can read own receipt');
+select pg_temp.check((select count(*) = 0
+                        from storage.objects
+                       where bucket_id = 'receipts'
+                         and name like '00000000-0000-0000-0000-000000000002/%'),
+                     'member A cannot read member B receipt');
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.check((select count(*) = 2
+                        from storage.objects
+                       where bucket_id = 'receipts'),
+                     'admin can read both member receipts');
+reset role;
+
 \o
 \echo ALL CHECKS PASSED

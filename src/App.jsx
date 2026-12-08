@@ -3,6 +3,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import Renew from './pages/Renew';
+import Vault from './pages/Vault';
 import AdminDashboard from './pages/AdminDashboard';
 
 function DashboardPreview() {
@@ -42,6 +43,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/renew" element={<Renew />} />
+      <Route path="/vault" element={<Vault />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
