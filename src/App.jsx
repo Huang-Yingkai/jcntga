@@ -37,13 +37,15 @@ function AdminPreview() {
   );
 }
 
+const passwordRecoveryEnabled = import.meta.env.VITE_ENABLE_PASSWORD_RECOVERY === 'true';
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Login />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/forgot-password" element={<PasswordRecovery key="request" />} />
-      <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
+      <Route path="/" element={<Login passwordRecoveryEnabled={passwordRecoveryEnabled} />} />
+      <Route path="/login" element={<Login passwordRecoveryEnabled={passwordRecoveryEnabled} />} />
+      <Route path="/forgot-password" element={passwordRecoveryEnabled ? <PasswordRecovery key="request" /> : <Navigate to="/login" replace />} />
+      <Route path="/reset-password" element={passwordRecoveryEnabled ? <PasswordRecovery key="reset" reset /> : <Navigate to="/login" replace />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/renew" element={<Renew />} />
       <Route path="/vault" element={<Vault />} />

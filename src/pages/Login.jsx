@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-export default function Login() {
+export default function Login({ passwordRecoveryEnabled }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -105,7 +105,7 @@ export default function Login() {
             {isSubmitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
-        <Link to="/forgot-password" className="mt-4 inline-block text-sm font-semibold text-blue-900 underline">Forgot your password?</Link>
+        {passwordRecoveryEnabled && <Link to="/forgot-password" className="mt-4 inline-block text-sm font-semibold text-blue-900 underline">Forgot your password?</Link>}
       </div>
     </main>
   );
