@@ -66,6 +66,10 @@ Please use these exact field names in forms and API calls.
 - **Admin (Secretary):** can read all profiles and proofs, and approve or reject renewals. A reason is required to reject.
 - **Approve:** sets the member to Active and extends the expiry date by the selected number of years (from the current expiry date, or from today if it has already expired).
 
+## JCNTGA handover
+
+[Database structure, confidentiality, recovery and costs](docs/jcntga-database-handover.md)
+
 ## Tests
 
 - `scripts/check-connection.js` – logs in as the test member and admin on the live project and checks what each can see. Run with `node scripts/check-connection.js` (it asks for the passwords; they are not saved).

@@ -13,6 +13,7 @@ PSQL="psql -h $SOCK -U postgres -d postgres -v ON_ERROR_STOP=1 -q"
 $PSQL -f tests/supabase_mock.sql
 for f in supabase/migrations/*.sql; do $PSQL -f "$f"; done
 $PSQL -f tests/rls_test.sql
+$PSQL -f tests/member_privacy_test.sql
 $PSQL -f tests/courses_test.sql
 
 course_id=$($PSQL -At -c "select id from public.courses where title = 'Last seat test'")

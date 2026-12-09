@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Login from './pages/Login';
+import PasswordRecovery from './pages/PasswordRecovery';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import Renew from './pages/Renew';
@@ -41,6 +42,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Login />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<PasswordRecovery key="request" />} />
+      <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/renew" element={<Renew />} />
       <Route path="/vault" element={<Vault />} />

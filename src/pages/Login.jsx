@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -53,6 +53,7 @@ export default function Login() {
     <main className="min-h-screen bg-[#f3efe7] px-4 py-8 text-slate-900 md:flex md:items-center md:justify-center">
       <div className="mx-auto w-full max-w-md rounded-[28px] border border-slate-300 bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.12)] md:p-7">
         <div className="mb-6 text-center">
+          <img src="/favicon.svg" alt="JCNTGA" width="64" height="64" className="mx-auto mb-3 rounded-xl" />
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Guide Access</h1>
           <p className="mt-2 text-sm text-slate-700">Sign in to continue to your member or admin workspace.</p>
         </div>
@@ -104,6 +105,7 @@ export default function Login() {
             {isSubmitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+        <Link to="/forgot-password" className="mt-4 inline-block text-sm font-semibold text-blue-900 underline">Forgot your password?</Link>
       </div>
     </main>
   );

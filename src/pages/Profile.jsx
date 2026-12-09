@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import ProfileAvatar from './ProfileAvatar';
+import ProfileBankDetails from './ProfileBankDetails';
 
 const COMMON_LANGUAGE_OPTIONS = ['English', 'Bahasa Melayu', 'Mandarin', 'Cantonese', 'Hokkien', 'Hakka', 'Teochew',
                                   'Tamil', 'Hindi', 'Japanese', 'Korean', 'Thai', 'Vietnamese', 'Indonesian',
@@ -323,7 +325,18 @@ const removeOtherLanguage = (language) => {
               </span>
             </div>
 
+            {profile.id && <ProfileAvatar key={profile.id} memberId={profile.id} />}
             <div className="space-y-3">
+              <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <dt className="text-sm font-semibold text-slate-600">Email</dt>
+                  <dd className="break-all">{profile.email || 'Not on file'}</dd>
+                </div>
+                <div>
+                  <dt className="text-sm font-semibold text-slate-600">Guide licence number</dt>
+                  <dd className="break-words">{profile.guide_license_no || 'Not on file'}</dd>
+                </div>
+              </dl>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Membership Expiry</p>
                 <p className="mt-2 text-base font-semibold text-slate-900">{formatDate(profile.membership_expiry)}</p>
@@ -510,6 +523,7 @@ const removeOtherLanguage = (language) => {
             {saving ? 'Saving...' : 'Save Profile'}
           </button>
         </form>
+        {profile.id && <ProfileBankDetails key={profile.id} memberId={profile.id} />}
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 border-t border-slate-300 bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur-sm">

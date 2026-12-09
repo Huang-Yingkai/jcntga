@@ -1,5 +1,9 @@
 project_id = "jcntga"
 
+[auth.email.template.recovery]
+subject = "Reset your JCNTGA password"
+content_path = "./supabase/templates/recovery.html"
+
 [functions.generate-receipt]
 # The function verifies the caller's bearer token with Supabase Auth.
 verify_jwt = false

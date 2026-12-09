@@ -15,6 +15,18 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },
 });
 
+// Keep a recovery session separate from the signed-in portal session.
+export function createRecoveryClient() {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      storageKey: 'jcntga-password-recovery',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
 export const PROOF_BUCKET = 'payment-proofs';
 
 /** Returns the signed-in user's profile row (including role), or null if logged out. */
