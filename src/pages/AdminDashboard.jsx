@@ -3,9 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { generateReceipt } from '../lib/receipts.js';
 import { PROOF_BUCKET, getCurrentProfile, supabase } from '../lib/supabase.js';
-import AdminCourses from './AdminCourses';
 
-const TAB_OPTIONS = ['Pending Renewals', 'Member Directory', 'Courses'];
+const TAB_OPTIONS = ['Pending Renewals', 'Member Directory'];
 const STATUS_OPTIONS = ['All', 'active', 'expired', 'pending'];
 
 function formatDate(value) {
@@ -353,7 +352,7 @@ export default function AdminDashboard() {
           </div>
         ) : null}
 
-        <div className="mb-6 grid w-full gap-3 rounded-2xl border border-slate-300 bg-white p-3 shadow-sm md:grid-cols-3">
+        <div className="mb-6 grid w-full gap-3 rounded-2xl border border-slate-300 bg-white p-3 shadow-sm md:grid-cols-2">
           {TAB_OPTIONS.map((tab) => {
             const isActive = activeTab === tab;
             const tabCount = { 'Pending Renewals': pendingCount, 'Member Directory': members.length }[tab];
@@ -416,8 +415,6 @@ export default function AdminDashboard() {
             </button>
           </div>
         ))}
-
-        {activeTab === 'Courses' && profile?.role === 'admin' && <AdminCourses />}
 
         {activeTab === 'Pending Renewals' && (
           <section className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">

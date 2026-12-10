@@ -76,10 +76,6 @@ Please use these exact field names in forms and API calls.
 - `tests/run_local.sh` – runs the migrations and 27 RLS checks on a local PostgreSQL.
 - `tests/supabase_mock.sql` is for local testing only. **Do not run it on the real Supabase project.**
 
-## Course administration
-
-Sign in as the secretary and open **Admin → Courses** to create a course. Start times are entered in Malaysia time.
-
 ## Setting up a new Supabase project (only if we ever need to start over)
 
 1. supabase.com → New project (Region: Singapore).
