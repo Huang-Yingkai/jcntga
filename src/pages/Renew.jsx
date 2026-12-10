@@ -2,12 +2,17 @@ import AssociationLogo from '../components/AssociationLogo.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PROOF_BUCKET, getCurrentProfile, proofPath, supabase } from '../lib/supabase.js';
+import { hasPendingRenewal } from '../lib/renewals.js'; // AP-4
 
 const YEAR_OPTIONS = [
   { years: 1, amount: 100, label: '1 year', value: 'RM 100' },
   { years: 2, amount: 200, label: '2 years', value: 'RM 200' },
   { years: 3, amount: 300, label: '3 years', value: 'RM 300' },
 ];
+
+// AP-4: shown when the member already has a renewal waiting for approval
+const PENDING_MESSAGE =
+  'You already have a renewal waiting for approval. Please wait for the Secretary to review it before submitting another.';
 
 export default function Renew() {
   const [profile, setProfile] = useState(null);
@@ -17,6 +22,7 @@ export default function Renew() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [hasPending, setHasPending] = useState(false); // AP-4
 
   useEffect(() => {
     let active = true;
@@ -26,6 +32,14 @@ export default function Renew() {
         const currentProfile = await getCurrentProfile();
         if (active) {
           setProfile(currentProfile);
+        }
+
+        // AP-4: check on page load whether a renewal is already pending
+        if (currentProfile) {
+          const pending = await hasPendingRenewal(currentProfile.id);
+          if (active) {
+            setHasPending(pending);
+          }
         }
       } catch (err) {
         if (active) {
@@ -49,6 +63,7 @@ export default function Renew() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return; // AP-4: ignore double-clicks
     setError('');
     setSuccess('');
 
@@ -65,6 +80,13 @@ export default function Renew() {
     setSubmitting(true);
 
     try {
+      // AP-4: check again right before uploading (the page may have been open a while)
+      if (await hasPendingRenewal(profile.id)) {
+        setHasPending(true);
+        setError(PENDING_MESSAGE);
+        return;
+      }
+
       const filePath = proofPath(profile.id, selectedFile.name);
       const { error: uploadError } = await supabase.storage
         .from(PROOF_BUCKET)
@@ -87,10 +109,17 @@ export default function Renew() {
       ]);
 
       if (insertError) {
+        // AP-4: 23505 = the database rule blocked a second pending renewal
+        if (insertError.code === '23505') {
+          setHasPending(true);
+          setError(PENDING_MESSAGE);
+          return;
+        }
         throw insertError;
       }
 
       setSuccess(`Renewal request submitted successfully for ${selectedPlan.label}. Payment proof uploaded.`);
+      setHasPending(true); // AP-4: block another submission until this one is reviewed
       setSelectedFile(null);
       event.target.reset();
     } catch (err) {
@@ -108,6 +137,13 @@ export default function Renew() {
           <AssociationLogo />
           <h1 className="mt-2 text-2xl font-extrabold text-slate-900">Renew Membership</h1>
         </header>
+
+        {/* AP-4: tell the member why they can't submit again */}
+        {hasPending && !success ? (
+          <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+            {PENDING_MESSAGE}
+          </div>
+        ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <section className="rounded-2xl border-2 border-slate-300 bg-white p-4 shadow-sm">
@@ -183,10 +219,14 @@ export default function Renew() {
 
           <button
             type="submit"
-            disabled={submitting || loadingProfile || !profile}
+            disabled={submitting || loadingProfile || !profile || hasPending}
             className="flex min-h-[52px] w-full items-center justify-center rounded-2xl border-2 border-blue-800 bg-blue-100 px-4 py-3 text-base font-bold text-blue-900 transition hover:bg-blue-200 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {submitting ? 'Submitting...' : `Submit Renewal - ${selectedPlan.value}`}
+            {submitting
+              ? 'Submitting...'
+              : hasPending
+                ? 'Renewal pending approval'
+                : `Submit Renewal - ${selectedPlan.value}`}
           </button>
         </form>
       </div>
