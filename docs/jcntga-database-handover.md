@@ -33,7 +33,6 @@ Use a staging project with fictional test accounts. Show that Member A can open 
 1. Apply the database migrations through `010_member_profile_privacy.sql` in staging before deploying the matching frontend. Verify permissions with two member accounts and an app-admin account.
 2. In Supabase Auth, allow the website's exact `/reset-password` redirect URL. Set the Reset Password email template to [recovery.html](../supabase/templates/recovery.html) and configure the association's email delivery provider. Set VITE_ENABLE_PASSWORD_RECOVERY=true on a staging build and verify a reset with a test email inbox. Check an expired link, a successful reset and sign-in with the new password. Enable the same variable in production and rebuild after the email setup passes.
 3. For database recovery, confirm the backup schedule, retention, responsible owner and recovery targets. Database backups contain file references. Back up the private Storage files separately and test restoring both the database and the files into an isolated environment.
-4. Replace the existing JCNTGA wordmark shown on the sign-in page with the official association artwork when the secretary supplies it.
 
 ## Costs and payment to confirm with JCNTGA
 

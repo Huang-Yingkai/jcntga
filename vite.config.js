@@ -36,7 +36,7 @@ export default defineConfig({
       },
       workbox: {
         // Precache the app shell only (built JS/CSS/HTML and icons).
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,webmanifest}'],
         // Serve index.html for client-side React Router routes.
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,

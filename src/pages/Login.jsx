@@ -53,7 +53,7 @@ export default function Login({ passwordRecoveryEnabled }) {
     <main className="min-h-screen bg-[#f3efe7] px-4 py-8 text-slate-900 md:flex md:items-center md:justify-center">
       <div className="mx-auto w-full max-w-md rounded-[28px] border border-slate-300 bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.12)] md:p-7">
         <div className="mb-6 text-center">
-          <img src="/favicon.svg" alt="JCNTGA" width="64" height="64" className="mx-auto mb-3 rounded-xl" />
+          <img src="/jcntga-logo.webp" alt="JCNTGA association logo" width="104" height="97" className="mx-auto mb-3 h-auto" />
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Guide Access</h1>
           <p className="mt-2 text-sm text-slate-700">Sign in to continue to your member or admin workspace.</p>
         </div>
