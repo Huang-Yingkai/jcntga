@@ -1,3 +1,4 @@
+import AssociationLogo from '../components/AssociationLogo.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ProfileAvatar from './ProfileAvatar';
@@ -302,6 +303,7 @@ const removeOtherLanguage = (language) => {
         <header className="mb-5 flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">JCNTGA</p>
+            <AssociationLogo />
             <h1 className="mt-2 text-2xl font-extrabold text-slate-900">Profile</h1>
           </div>
           <button

@@ -1,3 +1,4 @@
+import AssociationLogo from '../components/AssociationLogo.jsx';
 import { useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { createRecoveryClient, supabase } from '../lib/supabase.js';
@@ -67,6 +68,7 @@ export default function PasswordRecovery({ reset = false }) {
   return (
     <main className="min-h-screen bg-[#f3efe7] px-4 py-8 text-slate-900">
       <div className="mx-auto max-w-md rounded-3xl border border-slate-300 bg-white p-6 shadow-sm">
+        <AssociationLogo />
         <h1 className="mb-4 text-2xl font-extrabold">{reset ? 'Set a new password' : 'Reset your password'}</h1>
         {done ? (
           <p role="status" className="mb-4 text-sm">{reset ? 'Your password has been updated. You can now sign in.' : REQUEST_SENT}</p>

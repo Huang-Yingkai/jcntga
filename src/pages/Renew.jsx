@@ -1,3 +1,4 @@
+import AssociationLogo from '../components/AssociationLogo.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PROOF_BUCKET, getCurrentProfile, proofPath, supabase } from '../lib/supabase.js';
@@ -104,6 +105,7 @@ export default function Renew() {
       <div className="mx-auto max-w-md px-4 pb-10 pt-6">
         <header className="mb-5">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">JCNTGA</p>
+          <AssociationLogo />
           <h1 className="mt-2 text-2xl font-extrabold text-slate-900">Renew Membership</h1>
         </header>
 

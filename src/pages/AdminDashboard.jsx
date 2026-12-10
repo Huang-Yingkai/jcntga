@@ -1,3 +1,4 @@
+import AssociationLogo from '../components/AssociationLogo.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { generateReceipt } from '../lib/receipts.js';
@@ -322,6 +323,7 @@ export default function AdminDashboard() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.24em] text-amber-300">JCNTGA</p>
+              <AssociationLogo />
               <h1 className="mt-2 text-2xl font-extrabold tracking-tight md:text-3xl">Admin</h1>
             </div>
 
