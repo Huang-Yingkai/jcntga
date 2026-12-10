@@ -78,9 +78,16 @@ export default function Home() {
           <p className="mx-auto mt-4 max-w-xl text-pretty text-base text-slate-700 sm:text-lg">
             Official Member Portal for MOTAC-Licensed Johor City and Nature Tourist Guides
           </p>
-          <Link to="/login" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-blue-800 px-4 py-2 text-center text-sm font-bold text-white! transition hover:bg-blue-900 hover:ring-2 hover:ring-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 sm:w-auto sm:text-base">
-            Access Member &amp; Admin Portal
-          </Link>
+          <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+            <Link to="/login" className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-blue-800 px-4 py-2 text-center text-sm font-bold text-white! transition hover:bg-blue-900 hover:ring-2 hover:ring-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 sm:w-auto sm:text-base">
+              Access Member &amp; Admin Portal
+            </Link>
+            {/* AP-9: public guest checkout, no account needed */}
+            <Link to="/book" className={`${signInLink} w-full text-sm sm:w-auto sm:text-base`}>
+              Book a CTRE Course
+            </Link>
+          </div>
+          <p className="mt-2 text-sm text-slate-600">Booking a course? No account needed.</p>
           {entry === 'unavailable' && (
             <p role="status" className="mt-3 text-sm text-slate-700">
               We couldn’t verify your session. You can sign in to continue.
