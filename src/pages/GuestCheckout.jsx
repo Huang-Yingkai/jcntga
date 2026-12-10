@@ -23,6 +23,7 @@ export default function GuestCheckout() {
   const [loadingCourses, setLoadingCourses] = useState(true);
   const [coursesError, setCoursesError] = useState('');
   const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({}); // fields the guest has typed in or left
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null); // { ok, reason, message }
   const [booked, setBooked] = useState(null); // { course, reference }
@@ -50,17 +51,42 @@ export default function GuestCheckout() {
     setResult(null);
   }
 
+  // Live validation: only show errors for fields the guest has touched
+  function liveCheck(nextForm, nextCourseId, nextTouched) {
+    const all = validateGuest(nextForm, nextCourseId);
+    setErrors(Object.fromEntries(Object.entries(all).filter(([key]) => nextTouched[key])));
+  }
+
   function handleChange(event) {
     const { name, value } = event.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
+    const nextForm = { ...form, [name]: value };
+    const nextTouched = { ...touched, [name]: true };
+    setForm(nextForm);
+    setTouched(nextTouched);
+    liveCheck(nextForm, courseId, nextTouched); // check while typing
     detailsChanged();
   }
 
+  function handleBlur(event) {
+    const nextTouched = { ...touched, [event.target.name]: true };
+    setTouched(nextTouched);
+    liveCheck(form, courseId, nextTouched); // empty field shows error when you leave it
+  }
+
   function handleCourseChange(event) {
-    setCourseId(event.target.value);
-    if (errors.course_id) setErrors((prev) => ({ ...prev, course_id: undefined }));
+    const nextCourseId = event.target.value;
+    const nextTouched = { ...touched, course_id: true };
+    setCourseId(nextCourseId);
+    setTouched(nextTouched);
+    liveCheck(form, nextCourseId, nextTouched);
     detailsChanged();
+  }
+
+  // Border colour: red = error, green = filled in correctly, grey = not touched yet
+  function fieldClass(key) {
+    if (errors[key]) return 'border-red-400 bg-red-50';
+    if (touched[key]) return 'border-emerald-500 bg-white';
+    return 'border-slate-300 bg-slate-50';
   }
 
   async function handleSubmit(event) {
@@ -69,6 +95,7 @@ export default function GuestCheckout() {
 
     const found = validateGuest(form, courseId);
     setErrors(found);
+    setTouched(Object.fromEntries([...GUEST_FIELDS.map((f) => [f.key, true]), ['course_id', true]]));
     if (Object.keys(found).length > 0) return; // don't send if anything is wrong
 
     setSubmitting(true);
@@ -93,6 +120,7 @@ export default function GuestCheckout() {
     setForm(EMPTY_GUEST);
     setCourseId('');
     setErrors({});
+    setTouched({});
     setResult(null);
     setBooked(null);
     registrationId.current = newRegistrationId();
@@ -159,12 +187,11 @@ export default function GuestCheckout() {
               name="course_id"
               value={courseId}
               onChange={handleCourseChange}
+              onBlur={handleBlur}
               disabled={loadingCourses}
               aria-invalid={Boolean(errors.course_id)}
               aria-describedby={errors.course_id ? 'course_id-error' : undefined}
-              className={`block min-h-[48px] w-full rounded-xl border-2 px-3 text-base ${
-                errors.course_id ? 'border-red-400 bg-red-50' : 'border-slate-300 bg-slate-50'
-              }`}
+              className={`block min-h-[48px] w-full rounded-xl border-2 px-3 text-base ${fieldClass('course_id')}`}
             >
               <option value="">{loadingCourses ? 'Loading courses…' : 'Choose a course…'}</option>
               {courses.map((course) => {
@@ -200,13 +227,12 @@ export default function GuestCheckout() {
                   type={field.type}
                   value={form[field.key]}
                   onChange={handleChange}
+                  onBlur={handleBlur}
                   placeholder={field.placeholder}
                   autoComplete={field.autoComplete}
                   aria-invalid={Boolean(errors[field.key])}
                   aria-describedby={errors[field.key] ? `${field.key}-error` : undefined}
-                  className={`block min-h-[48px] w-full rounded-xl border-2 px-3 text-base ${
-                    errors[field.key] ? 'border-red-400 bg-red-50' : 'border-slate-300 bg-slate-50'
-                  }`}
+                  className={`block min-h-[48px] w-full rounded-xl border-2 px-3 text-base ${fieldClass(field.key)}`}
                 />
                 {errors[field.key] ? (
                   <p id={`${field.key}-error`} className="mt-2 text-sm font-medium text-red-700">
