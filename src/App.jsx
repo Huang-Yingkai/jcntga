@@ -7,6 +7,7 @@ import Profile from './pages/Profile';
 import Renew from './pages/Renew';
 import Vault from './pages/Vault';
 import AdminDashboard from './pages/AdminDashboard';
+import GuestCheckout from './pages/GuestCheckout';
 
 function DashboardPreview() {
   return (
@@ -52,6 +53,7 @@ export default function App() {
       <Route path="/vault" element={<Vault />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/admin" element={<AdminDashboard />} />
+      <Route path="/book" element={<GuestCheckout />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
