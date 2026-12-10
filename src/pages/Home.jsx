@@ -13,6 +13,7 @@ const overview = [
   {
     title: 'MOTAC & CTRE Compliance',
     description: 'JCNTGA supports approximately 206 Johor guides with CTRE tracking. Nature guides need 2 CTRE per year and City guides need 3 CTRE per year.',
+    accent: 'border-t-2 border-t-green-400',
   },
   {
     title: 'Committee 2025–2027',
@@ -57,14 +58,16 @@ export default function Home() {
     <div className="flex min-h-screen flex-col bg-[#f6f1e8] text-slate-900">
       <header className="border-b border-slate-300 bg-white">
         <nav aria-label="Main navigation" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="pt-2"><AssociationLogo /></div>
+          <div className="w-[72px] shrink-0 lg:w-24 [&>img]:mb-0 [&>img]:w-full">
+            <AssociationLogo />
+          </div>
           <Link to="/login" className={`${signInLink} shrink-0`}>Sign In</Link>
         </nav>
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-        <section className="rounded-[28px] border border-slate-300 bg-white px-4 py-8 text-center shadow-sm sm:px-8 sm:py-12 lg:py-16" aria-labelledby="home-title">
-          <h1 id="home-title" className="mx-auto max-w-3xl text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+        <section className="rounded-[28px] border border-slate-300 bg-white bg-linear-to-br from-blue-50 via-white to-green-50 px-4 py-8 text-center shadow-sm sm:px-8 sm:py-12 lg:py-16" aria-labelledby="home-title">
+          <h1 id="home-title" className="mx-auto max-w-3xl text-balance text-3xl font-extrabold leading-tight tracking-tight text-blue-950 sm:text-4xl lg:text-5xl">
             Johor City and Nature Tourist Guide Association (JCNTGA)
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-pretty text-base text-slate-700 sm:text-lg">
@@ -81,8 +84,8 @@ export default function Home() {
         </section>
 
         <section aria-label="Association overview" className="mt-5 grid grid-cols-1 gap-4 lg:mt-6 lg:grid-cols-3">
-          {overview.map(({ title, description }) => (
-            <article key={title} className="rounded-2xl border border-slate-300 bg-white p-5 shadow-sm sm:p-6">
+          {overview.map(({ title, description, accent = '' }) => (
+            <article key={title} className={`rounded-2xl border border-slate-300 bg-white p-5 shadow-sm sm:p-6 ${accent}`}>
               <h2 className="text-lg font-bold text-slate-900">{title}</h2>
               <p className="mt-2 text-slate-700">{description}</p>
             </article>
