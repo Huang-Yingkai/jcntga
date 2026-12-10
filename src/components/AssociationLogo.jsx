@@ -4,8 +4,9 @@ export default function AssociationLogo({ prominent = false }) {
       src="/jcntga-logo.webp"
       alt="JCNTGA association logo"
       width={prominent ? 104 : 48}
-      height={prominent ? 97 : 45}
-      className={prominent ? 'mx-auto mb-3 h-auto' : 'mb-2 h-auto rounded-md bg-white p-1'}
+      height={prominent ? 95 : 44}
+      style={{ clipPath: 'ellipse(50% 50% at center)' }}
+      className={prominent ? 'mx-auto mb-3 h-auto' : 'mb-2 h-auto'}
     />
   );
 }
