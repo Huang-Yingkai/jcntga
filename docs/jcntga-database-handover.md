@@ -11,10 +11,9 @@ JCNTGA's website runs on Vercel. The database is PostgreSQL, hosted by Supabase.
 | `renewals` | The member's renewal period, amount, review result and file references | The member can see their own renewal history. Authorized admins review requests. |
 | `receipts` | Approved renewal reference, receipt number, payer name, licence number, fee, publication status and file reference | Published official receipts are available to their owner and authorized admins. |
 | `courses` | Course title, start time, capacity and booked seat count | Course details are readable without signing in. Authorized admins can create courses. |
-| `course_registrations` | Course reference, guest form details and registration time | The booking service accepts registrations. The registration table has no direct read access through member, guest, or app-admin accounts. |
 | `member_bank_details` | Optional bank name and last four digits of the account number | Only the account owner can read or change their entry through the website. The member directory has no access. These details are for reference and cannot be used to make payments. |
 
-Each sign-in account has one profile. A profile can have multiple renewals and one optional bank entry. A renewal can have one official receipt. A course can have multiple guest registrations.
+Each sign-in account has one profile. A profile can have multiple renewals and one optional bank entry. A renewal can have one official receipt.
 
 | Private storage | Content and access |
 | --- | --- |
