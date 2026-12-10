@@ -53,6 +53,9 @@ export default function Login({ passwordRecoveryEnabled }) {
   return (
     <main className="min-h-screen bg-[#f3efe7] px-4 py-8 text-slate-900 md:flex md:items-center md:justify-center">
       <div className="mx-auto w-full max-w-md rounded-[28px] border border-slate-300 bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.12)] md:p-7">
+        <Link to="/" className="mb-4 inline-flex min-h-12 items-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-semibold text-blue-900! transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800">
+          Back to Home
+        </Link>
         <div className="mb-6 text-center">
           <AssociationLogo prominent />
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Guide Access</h1>
