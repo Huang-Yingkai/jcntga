@@ -335,8 +335,8 @@ const removeOtherLanguage = (language) => {
                   <dd className="break-all">{profile.email || 'Not on file'}</dd>
                 </div>
                 <div>
-                  <dt className="text-sm font-semibold text-slate-600">Guide licence number</dt>
-                  <dd className="break-words">{profile.guide_license_no || 'Not on file'}</dd>
+                  <dt className="text-sm font-semibold text-slate-600">TG Number</dt>
+                  <dd className="break-words">{profile.tg_num || 'Not on file'}</dd>
                 </div>
               </dl>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">

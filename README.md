@@ -94,7 +94,7 @@ Please use these exact field names in forms and API calls.
 
 Approving a renewal through the admin dashboard reserves a receipt and attempts to publish its PDF. If publication fails, use **Retry receipt** in the approval screen. Members can also generate or regenerate an approved renewal's PDF from **Official receipts** on their dashboard. Older approvals are issued on demand using their recorded approval date. If that date is missing, verify it against the original review record before correcting the renewal.
 
-The transaction date on the PDF is the date of approval in Malaysia. Admins can enter a guide license number under **Member Directory → View Details**. A missing number prints as **Not on file**. Receipt details are captured at approval or at first generation for older renewals. If the account has no payer name, the member must fill in their profile before the receipt can be issued. Regeneration uses the saved details and retains the same receipt number and file path.
+The transaction date on the PDF is the date of approval in Malaysia. Admins can enter a **TG Number** under **Member Directory → View Details**. A missing number prints as **Not on file**. Receipt details are captured at approval or at first generation for older renewals. If the account has no payer name, the member must fill in their profile before the receipt can be issued. Regeneration uses the saved details and retains the same receipt number and file path.
 
 ### Digital Vault (US06)
 
@@ -119,7 +119,7 @@ if (downloadError) throw downloadError;
 
 1. Run the existing SQL checks with `bash tests/run_local.sh`. Run the PDF tests from the repo root with `deno test --config supabase/functions/generate-receipt/deno.json supabase/functions/generate-receipt/receipt-pdf_test.ts`.
 2. In a staging Supabase project with migrations through `008` applied, apply `009_official_receipts.sql` and deploy the Edge Function with `supabase functions deploy generate-receipt --remote=<staging-project-ref> --use-api`. Deploy a frontend build connected to that project.
-3. Approve a fictional renewal, then sign in as the member to download and regenerate it. Confirm the guide license, amount, date, and receipt number. Confirm that a second member cannot query the row or download the file.
+3. Approve a fictional renewal, then sign in as the member to download and regenerate it. Confirm the TG Number, amount, date, and receipt number. Confirm that a second member cannot query the row or download the file.
 4. After staging passes, roll out in the same order on the target project. The Edge Function uses Supabase's server-provided environment variables. The frontend continues to use its existing public Supabase configuration.
 
 Receipts use jsPDF’s built-in Helvetica. Its character coverage excludes Chinese characters, which may render incorrectly in payer names.

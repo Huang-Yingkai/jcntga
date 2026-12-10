@@ -50,8 +50,8 @@ select pg_temp.check(pg_temp.fails($q$update public.profiles set role = 'admin' 
                      'member cannot make self admin');
 select pg_temp.check(pg_temp.fails($q$update public.profiles set membership_expiry = '2099-01-01' where id = auth.uid()$q$),
                      'member cannot change own expiry date');
-select pg_temp.check(pg_temp.fails($q$update public.profiles set guide_license_no = 'TG-FAKE' where id = auth.uid()$q$),
-                     'member cannot set their own guide license');
+select pg_temp.check(pg_temp.fails($q$update public.profiles set tg_num = 'TG-FAKE' where id = auth.uid()$q$),
+                     'member cannot set their own TG Number');
 select pg_temp.check(pg_temp.fails($q$select public.prepare_official_receipt(null, auth.uid())$q$),
                      'only the receipt service can invoke preparation directly');
 select pg_temp.check(pg_temp.fails($q$update public.profiles set ic_number = 'abc' where id = auth.uid()$q$),
@@ -93,7 +93,7 @@ select pg_temp.check((select count(*) = 3 from public.profiles), 'admin sees all
 select pg_temp.check((select count(*) = 1 from public.renewals where status = 'pending'), 'US03 AC2: renewal appears in Pending Approvals');
 select pg_temp.check((select count(*) = 1 from storage.objects), 'admin can open payment proof');
 
-update public.profiles set guide_license_no = 'TG-1000' where email = 'member1@test.jcntga.dev';
+update public.profiles set tg_num = 'TG-1000' where email = 'member1@test.jcntga.dev';
 select public.approve_renewal((select id from public.renewals where status = 'pending' limit 1));
 select pg_temp.check((select membership_status = 'active' and membership_expiry = (current_date + 10 + interval '2 years')::date
                         from public.profiles where email = 'member1@test.jcntga.dev'),
@@ -196,7 +196,7 @@ reset role;
 select pg_temp.check((
   select count(*) = 1 and bool_and(
     user_id = '00000000-0000-0000-0000-000000000001'
-    and ready_at is null and payer_name = 'Ali' and guide_license_no = 'TG-1000'
+    and ready_at is null and payer_name = 'Ali' and tg_num = 'TG-1000'
     and years = 2 and amount_rm = 200 and approved_at = (
       select reviewed_at from public.renewals where id = renewal_id
     )
@@ -256,9 +256,9 @@ values
 
 set role service_role;
 select pg_temp.check((
-  select receipt_number like 'JCNTGA-RCP-20261209-%' and guide_license_no is null
+  select receipt_number like 'JCNTGA-RCP-20261209-%' and tg_num is null
   from public.prepare_official_receipt('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002')
-), 'legacy approval uses Kuala Lumpur date and allows a missing license');
+), 'legacy approval uses Kuala Lumpur date and allows a missing TG Number');
 select pg_temp.check(pg_temp.fails($q$select public.prepare_official_receipt(
   '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001')$q$),
   'receipt service rejects a different member as the actor');

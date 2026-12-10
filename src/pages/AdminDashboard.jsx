@@ -57,9 +57,9 @@ export default function AdminDashboard() {
   const [previewTitle, setPreviewTitle] = useState('');
   const [previewIsPdf, setPreviewIsPdf] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
-  const [guideLicense, setGuideLicense] = useState('');
-  const [savingGuideLicense, setSavingGuideLicense] = useState(false);
-  const [guideLicenseFeedback, setGuideLicenseFeedback] = useState(null);
+  const [tgNumber, setTgNumber] = useState('');
+  const [savingTgNumber, setSavingTgNumber] = useState(false);
+  const [tgNumberFeedback, setTgNumberFeedback] = useState(null);
   const [memberSearch, setMemberSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -257,30 +257,30 @@ export default function AdminDashboard() {
 
   function openMemberDetails(member) {
     setSelectedMember(member);
-    setGuideLicense(member.guide_license_no ?? '');
-    setGuideLicenseFeedback(null);
+    setTgNumber(member.tg_num ?? '');
+    setTgNumberFeedback(null);
   }
 
-  async function saveGuideLicense(event) {
+  async function saveTgNumber(event) {
     event.preventDefault();
     const memberId = selectedMember.id;
-    setSavingGuideLicense(true);
-    setGuideLicenseFeedback(null);
+    setSavingTgNumber(true);
+    setTgNumberFeedback(null);
     try {
       const { data, error: updateError } = await supabase.from('profiles')
-        .update({ guide_license_no: guideLicense.trim() || null })
+        .update({ tg_num: tgNumber.trim() || null })
         .eq('id', memberId)
-        .select('guide_license_no')
+        .select('tg_num')
         .single();
       if (updateError) throw updateError;
       setMembers((rows) => rows.map((row) => row.id === memberId ? { ...row, ...data } : row));
       setSelectedMember((member) => ({ ...member, ...data }));
-      setGuideLicense(data.guide_license_no ?? '');
-      setGuideLicenseFeedback({ message: 'Guide license saved.' });
+      setTgNumber(data.tg_num ?? '');
+      setTgNumberFeedback({ message: 'TG Number saved.' });
     } catch {
-      setGuideLicenseFeedback({ message: 'Unable to save the guide license. Please try again.', error: true });
+      setTgNumberFeedback({ message: 'Unable to save the TG Number. Please try again.', error: true });
     } finally {
-      setSavingGuideLicense(false);
+      setSavingTgNumber(false);
     }
   }
 
@@ -638,7 +638,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSelectedMember(null)}
-                disabled={savingGuideLicense}
+                disabled={savingTgNumber}
                 className="min-h-[44px] rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-800"
               >
                 Close
@@ -651,30 +651,30 @@ export default function AdminDashboard() {
                 <p className="mt-2 text-base font-semibold text-slate-900">{selectedMember.full_name || '—'}</p>
               </div>
 
-              <form onSubmit={saveGuideLicense} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <label htmlFor="guide-license" className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                  Guide License No. (optional)
+              <form onSubmit={saveTgNumber} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <label htmlFor="tg-num" className="text-[11px] font-bold tracking-[0.14em] text-slate-500">
+                  TG Number (optional)
                 </label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <input
-                    id="guide-license"
-                    value={guideLicense}
-                    onChange={(event) => setGuideLicense(event.target.value)}
+                    id="tg-num"
+                    value={tgNumber}
+                    onChange={(event) => setTgNumber(event.target.value)}
                     maxLength={80}
-                    disabled={savingGuideLicense}
+                    disabled={savingTgNumber}
                     className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3"
                   />
                   <button
                     type="submit"
-                    disabled={savingGuideLicense || guideLicense.trim() === (selectedMember.guide_license_no ?? '')}
+                    disabled={savingTgNumber || tgNumber.trim() === (selectedMember.tg_num ?? '')}
                     className="min-h-[44px] rounded-xl bg-slate-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-50"
                   >
-                    {savingGuideLicense ? 'Saving…' : 'Save license'}
+                    {savingTgNumber ? 'Saving…' : 'Save TG Number'}
                   </button>
                 </div>
-                {guideLicenseFeedback && (
-                  <p role={guideLicenseFeedback.error ? 'alert' : 'status'} className={`mt-2 text-sm ${guideLicenseFeedback.error ? 'text-red-700' : 'text-emerald-800'}`}>
-                    {guideLicenseFeedback.message}
+                {tgNumberFeedback && (
+                  <p role={tgNumberFeedback.error ? 'alert' : 'status'} className={`mt-2 text-sm ${tgNumberFeedback.error ? 'text-red-700' : 'text-emerald-800'}`}>
+                    {tgNumberFeedback.message}
                   </p>
                 )}
               </form>

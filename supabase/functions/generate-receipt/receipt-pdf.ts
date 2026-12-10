@@ -3,7 +3,7 @@ import { jsPDF } from "jspdf";
 export interface ReceiptSnapshot {
   receipt_number: string;
   payer_name: string;
-  guide_license_no: string | null;
+  tg_num: string | null;
   years: number;
   amount_rm: number;
   approved_at: string;
@@ -28,7 +28,7 @@ export async function renderReceipt(snapshot: ReceiptSnapshot): Promise<Blob> {
   const fields = [
     ["Receipt Reference No.", snapshot.receipt_number],
     ["Member / Payer Name", snapshot.payer_name],
-    ["Guide License No.", snapshot.guide_license_no ?? "Not on file"],
+    ["TG Number", snapshot.tg_num ?? "Not on file"],
     ["Transaction Description", `${snapshot.years}-Year Membership Renewal`],
     ["Transaction Date (Approval Date)", approvalDateFormat.format(new Date(snapshot.approved_at))],
     ["Amount Paid (RM)", `RM ${Number(snapshot.amount_rm).toFixed(2)}`],
