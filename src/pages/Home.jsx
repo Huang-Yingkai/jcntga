@@ -9,15 +9,17 @@ const overview = [
   {
     title: 'Membership Renewal & Digital Vault',
     description: 'Renew your annual membership online, track expiry dates, and download official PDF receipts (JCNTGA-RCP).',
+    accent: 'border-t-blue-700',
   },
   {
     title: 'MOTAC & CTRE Compliance',
     description: 'JCNTGA supports approximately 206 Johor guides with CTRE tracking. Nature guides need 2 CTRE per year and City guides need 3 CTRE per year.',
-    accent: 'border-t-2 border-t-green-400',
+    accent: 'border-t-emerald-700',
   },
   {
     title: 'Committee 2025–2027',
     description: 'Led by Pengerusi En. Ajmal Ahmad bin Shahrom and Setiausaha Cik Radhiah binti Esa.',
+    accent: 'border-t-blue-700',
   },
 ];
 
@@ -66,14 +68,17 @@ export default function Home() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-        <section className="rounded-[28px] border border-slate-300 bg-white bg-linear-to-br from-blue-50 via-white to-green-50 px-4 py-8 text-center shadow-sm sm:px-8 sm:py-12 lg:py-16" aria-labelledby="home-title">
-          <h1 id="home-title" className="mx-auto max-w-3xl text-balance text-3xl font-extrabold leading-tight tracking-tight text-blue-950 sm:text-4xl lg:text-5xl">
+        <section className="rounded-[28px] border border-slate-300 bg-white bg-linear-to-br from-sky-50 via-white to-emerald-50 px-4 py-8 text-center shadow-sm sm:px-8 sm:py-12 lg:py-16" aria-labelledby="home-title">
+          <p className="mb-4 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            MOTAC &amp; ROS Registered Association
+          </p>
+          <h1 id="home-title" className="mx-auto max-w-3xl text-balance text-3xl font-extrabold leading-tight tracking-tight text-blue-900 sm:text-4xl lg:text-5xl">
             Johor City and Nature Tourist Guide Association (JCNTGA)
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-pretty text-base text-slate-700 sm:text-lg">
             Official Member Portal for MOTAC-Licensed Johor City and Nature Tourist Guides
           </p>
-          <Link to="/login" className={`${signInLink} mt-6 w-full text-sm sm:w-auto sm:text-base`}>
+          <Link to="/login" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-blue-800 px-4 py-2 text-center text-sm font-bold text-white! transition hover:bg-blue-900 hover:ring-2 hover:ring-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 sm:w-auto sm:text-base">
             Access Member &amp; Admin Portal
           </Link>
           {entry === 'unavailable' && (
@@ -84,8 +89,8 @@ export default function Home() {
         </section>
 
         <section aria-label="Association overview" className="mt-5 grid grid-cols-1 gap-4 lg:mt-6 lg:grid-cols-3">
-          {overview.map(({ title, description, accent = '' }) => (
-            <article key={title} className={`rounded-2xl border border-slate-300 bg-white p-5 shadow-sm sm:p-6 ${accent}`}>
+          {overview.map(({ title, description, accent }) => (
+            <article key={title} className={`rounded-2xl border border-slate-300 border-t-2 bg-white p-5 shadow-sm sm:p-6 ${accent}`}>
               <h2 className="text-lg font-bold text-slate-900">{title}</h2>
               <p className="mt-2 text-slate-700">{description}</p>
             </article>
@@ -93,24 +98,24 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-slate-300 bg-white">
-        <dl className="mx-auto grid max-w-6xl gap-4 px-4 py-6 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-[1fr_1.4fr_1.4fr_auto] lg:gap-6 lg:px-8">
+      <footer className="border-t-2 border-emerald-500 bg-slate-900 text-slate-200">
+        <dl className="mx-auto grid max-w-6xl gap-4 px-4 py-6 text-sm [&_dt]:text-white sm:grid-cols-2 sm:px-6 lg:grid-cols-[1fr_1.4fr_1.4fr_auto] lg:gap-6 lg:px-8">
           <div>
             <dt className="font-bold">Registration</dt>
-            <dd className="mt-1 text-slate-700">PPM-042-01-26012012 (0269-12-JHR)</dd>
+            <dd className="mt-1">PPM-042-01-26012012 (0269-12-JHR)</dd>
           </div>
           <div>
             <dt className="font-bold">Correspondence</dt>
-            <dd className="mt-1 text-slate-700">01-04, Blok F, Jalan Molek 3/19, Taman Molek, 81100 Johor Bahru, Johor</dd>
+            <dd className="mt-1">01-04, Blok F, Jalan Molek 3/19, Taman Molek, 81100 Johor Bahru, Johor</dd>
           </div>
           <div>
             <dt className="font-bold">Registered address</dt>
-            <dd className="mt-1 text-slate-700">No. 88, Jalan Timah 2, Taman Sri Putri, 81300 Skudai, Johor</dd>
+            <dd className="mt-1">No. 88, Jalan Timah 2, Taman Sri Putri, 81300 Skudai, Johor</dd>
           </div>
           <div>
             <dt className="font-bold">Email</dt>
             <dd className="mt-1">
-              <a href="mailto:jcntga@gmail.com" className="rounded-sm font-semibold text-blue-900 underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-800">jcntga@gmail.com</a>
+              <a href="mailto:jcntga@gmail.com" className="rounded-sm font-semibold underline! underline-offset-4 hover:text-emerald-200! focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">jcntga@gmail.com</a>
             </dd>
           </div>
         </dl>
