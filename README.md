@@ -121,9 +121,9 @@ if (downloadError) throw downloadError;
 
 ### Verification and rollout
 
-1. Run the existing SQL checks with `bash tests/run_local.sh`. Run the PDF tests from the repo root with `deno test --allow-read --config supabase/functions/generate-receipt/deno.json supabase/functions/generate-receipt/receipt-pdf_test.ts`.
-2. In a staging Supabase project with migrations through `008` applied, apply `009_official_receipts.sql` and deploy the Edge Function with `supabase functions deploy generate-receipt --project-ref <staging-project-ref>`. Deploy a frontend build connected to that project.
+1. Run the existing SQL checks with `bash tests/run_local.sh`. Run the PDF tests from the repo root with `deno test --config supabase/functions/generate-receipt/deno.json supabase/functions/generate-receipt/receipt-pdf_test.ts`.
+2. In a staging Supabase project with migrations through `008` applied, apply `009_official_receipts.sql` and deploy the Edge Function with `supabase functions deploy generate-receipt --remote=<staging-project-ref> --use-api`. Deploy a frontend build connected to that project.
 3. Approve a fictional renewal, then sign in as the member to download and regenerate it. Confirm the guide license, amount, date, and receipt number. Confirm that a second member cannot query the row or download the file.
 4. After staging passes, roll out in the same order on the target project. The Edge Function uses Supabase's server-provided environment variables. The frontend continues to use its existing public Supabase configuration.
 
-The bundled font is a static regular-weight instance of [Noto Sans SC](https://github.com/notofonts/noto-cjk/blob/main/Sans/Variable/TTF/Subset/NotoSansSC-VF.ttf) with the [SIL Open Font License](supabase/functions/generate-receipt/fonts/OFL.txt).
+Receipts use jsPDF’s built-in Helvetica. Its character coverage excludes Chinese characters, which may render incorrectly in payer names.

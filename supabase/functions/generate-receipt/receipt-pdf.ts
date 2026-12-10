@@ -1,5 +1,4 @@
 import { jsPDF } from "jspdf";
-import { Buffer } from "node:buffer";
 
 export interface ReceiptSnapshot {
   receipt_number: string;
@@ -10,9 +9,7 @@ export interface ReceiptSnapshot {
   approved_at: string;
 }
 
-const fontFile = "NotoSansSC-Regular.ttf";
-const fontUrl = new URL(`./fonts/${fontFile}`, import.meta.url);
-const associationName = "Persatuan Pemandu Pelancong Bandar dan Alam Semula Jadi Johor (JCNTGA)";
+const associationName = "Johor City and Nature Tourist Guide Association (JCNTGA)";
 const approvalDateFormat = new Intl.DateTimeFormat("en-MY", {
   day: "2-digit",
   month: "long",
@@ -20,13 +17,8 @@ const approvalDateFormat = new Intl.DateTimeFormat("en-MY", {
   timeZone: "Asia/Kuala_Lumpur",
 });
 
-let fontData: string | undefined;
-
 export async function renderReceipt(snapshot: ReceiptSnapshot): Promise<Blob> {
-  fontData ??= Buffer.from(await Deno.readFile(fontUrl)).toString("base64");
   const doc = new jsPDF({ format: "a4", compress: true, putOnlyUsedFonts: true });
-  doc.addFileToVFS(fontFile, fontData);
-  doc.addFont(fontFile, "NotoSansSC", "normal");
   doc.setProperties({
     title: "JCNTGA Official PDF Receipt",
     subject: snapshot.receipt_number,
@@ -59,7 +51,7 @@ export async function renderReceipt(snapshot: ReceiptSnapshot): Promise<Blob> {
   drawHeader();
   let y = 82;
   for (const [label, value] of fields) {
-    doc.setFont("NotoSansSC", "normal").setFontSize(12);
+    doc.setFont("helvetica", "normal").setFontSize(12);
     const lines: string[] = doc.splitTextToSize(value, 100);
     for (const [index, line] of lines.entries()) {
       if (y > 263) {
@@ -73,7 +65,7 @@ export async function renderReceipt(snapshot: ReceiptSnapshot): Promise<Blob> {
         doc.text(label, 25, y);
       }
       doc.setTextColor(label === "Status" ? "#166534" : "#0f172a");
-      doc.setFont("NotoSansSC", "normal").setFontSize(12);
+      doc.setFont("helvetica", "normal").setFontSize(12);
       doc.text(line, 85, y);
       y += 7;
     }

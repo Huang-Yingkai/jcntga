@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Login from './pages/Login';
+import Home from './pages/Home';
 import PasswordRecovery from './pages/PasswordRecovery';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
@@ -42,7 +43,7 @@ const passwordRecoveryEnabled = import.meta.env.VITE_ENABLE_PASSWORD_RECOVERY ==
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Login passwordRecoveryEnabled={passwordRecoveryEnabled} />} />
+      <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login passwordRecoveryEnabled={passwordRecoveryEnabled} />} />
       <Route path="/forgot-password" element={passwordRecoveryEnabled ? <PasswordRecovery key="request" /> : <Navigate to="/login" replace />} />
       <Route path="/reset-password" element={passwordRecoveryEnabled ? <PasswordRecovery key="reset" reset /> : <Navigate to="/login" replace />} />
