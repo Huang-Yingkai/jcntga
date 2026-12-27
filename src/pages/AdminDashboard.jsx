@@ -118,12 +118,24 @@ export default function AdminDashboard() {
 
   async function loadMembers() {
     try {
-      const { data, error: fetchError } = await supabase
+      let { data, error: fetchError } = await supabase
         .from('member_expiry')
         .select('*')
         .order('full_name', { ascending: true });
 
-      if (fetchError) {
+      // During rollout PostgREST may not have migration 014 in its schema cache yet.
+      if (fetchError?.code === 'PGRST205') {
+        const result = await supabase.from('profiles').select('*').eq('role', 'member')
+          .order('full_name', { ascending: true });
+        if (result.error) throw result.error;
+        const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
+        data = result.data.map((row) => {
+          const days = (Date.parse(row.membership_expiry) - Date.parse(today)) / 86400000;
+          const expiry_status = !Number.isFinite(days) ? 'unknown' :
+            days < 0 ? 'expired' : days <= 30 ? 'expiring_soon' : 'valid';
+          return { ...row, expiry_status };
+        });
+      } else if (fetchError) {
         throw fetchError;
       }
 
