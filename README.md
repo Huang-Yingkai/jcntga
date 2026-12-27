@@ -123,3 +123,5 @@ if (downloadError) throw downloadError;
 4. After staging passes, roll out in the same order on the target project. The Edge Function uses Supabase's server-provided environment variables. The frontend continues to use its existing public Supabase configuration.
 
 Receipts use jsPDF’s built-in Helvetica. Its character coverage excludes Chinese characters, which may render incorrectly in payer names.
+
+[Sprint 3 database migrations and password recovery rollout](docs/sprint3.md)

@@ -5,7 +5,7 @@ import { generateReceipt } from '../lib/receipts.js';
 import { PROOF_BUCKET, getCurrentProfile, supabase } from '../lib/supabase.js';
 
 const TAB_OPTIONS = ['Pending Renewals', 'Member Directory'];
-const STATUS_OPTIONS = ['All', 'active', 'expired', 'pending'];
+const STATUS_OPTIONS = ['All', 'active', 'expiring soon', 'expired', 'pending', 'inactive', 'deceased'];
 
 function formatDate(value) {
   if (!value) return 'Not set';
@@ -29,16 +29,18 @@ function getStatusClasses(status) {
   if (normalized === 'active') {
     return 'border-emerald-300 bg-emerald-100 text-emerald-900';
   }
-  if (normalized === 'pending') {
+  if (normalized === 'pending' || normalized === 'expiring soon') {
     return 'border-amber-300 bg-amber-100 text-amber-900';
   }
   return 'border-slate-300 bg-slate-200 text-slate-800';
 }
 
-function isExpired(member) {
-  const expiryDate = member?.membership_expiry ? new Date(member.membership_expiry) : null;
-  if (!expiryDate || Number.isNaN(expiryDate.getTime())) return false;
-  return expiryDate < new Date();
+function directoryStatus(member) {
+  const status = member.membership_status;
+  if (status !== 'active' && status !== 'inactive') return status;
+  if (member.expiry_status === 'expired') return 'expired';
+  if (status === 'active' && member.expiry_status === 'expiring_soon') return 'expiring soon';
+  return status;
 }
 
 export default function AdminDashboard() {
@@ -75,12 +77,9 @@ export default function AdminDashboard() {
         `${member.ic_number || ''}`.toLowerCase().includes(normalized) ||
         `${member.phone || ''}`.toLowerCase().includes(normalized);
 
-      const statusValue = member.membership_status || 'pending';
-      const matchesStatus =
-        statusFilter === 'All' ||
-        (statusFilter === 'active' && statusValue === 'active') ||
-        (statusFilter === 'expired' && isExpired(member)) ||
-        (statusFilter === 'pending' && statusValue === 'pending');
+      const status = directoryStatus(member);
+      const matchesStatus = statusFilter === 'All' || statusFilter === status ||
+        (statusFilter === 'active' && status === 'expiring soon');
 
       return searchMatch && matchesStatus;
     });
@@ -120,7 +119,7 @@ export default function AdminDashboard() {
   async function loadMembers() {
     try {
       const { data, error: fetchError } = await supabase
-        .from('profiles')
+        .from('member_expiry')
         .select('*')
         .order('full_name', { ascending: true });
 
@@ -557,8 +556,7 @@ export default function AdminDashboard() {
                   </thead>
                   <tbody>
                     {filteredMembers.map((member) => {
-                      const rawStatus = member.membership_status || 'pending';
-                      const statusLabel = rawStatus === 'active' ? 'active' : rawStatus === 'pending' ? 'pending' : 'expired';
+                      const statusLabel = directoryStatus(member);
 
                       return (
                         <tr key={member.id} className="rounded-xl bg-slate-50 text-slate-900 shadow-sm">
@@ -567,7 +565,7 @@ export default function AdminDashboard() {
                           <td className="border border-r-0 border-slate-200 px-3 py-3">{member.phone || '—'}</td>
                           <td className="border border-r-0 border-slate-200 px-3 py-3">{Array.isArray(member.languages) ? member.languages.join(', ') : '—'}</td>
                           <td className="border border-r-0 border-slate-200 px-3 py-3">
-                            <span className={['inline-flex rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.12em]', getStatusClasses(rawStatus)].join(' ')}>
+                            <span className={['inline-flex rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.12em]', getStatusClasses(statusLabel)].join(' ')}>
                               {statusLabel}
                             </span>
                           </td>

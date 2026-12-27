@@ -14,5 +14,6 @@ $PSQL -f tests/supabase_mock.sql
 for f in supabase/migrations/*.sql; do $PSQL -f "$f"; done
 $PSQL -f tests/rls_test.sql
 $PSQL -f tests/member_privacy_test.sql
+$PSQL -f tests/sprint3.sql
 $PSQL -At -c "select not has_function_privilege('anon','public.book_course_seat(uuid,uuid,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.book_course_seat(uuid,uuid,jsonb)','EXECUTE')" | grep -qx t
 echo 'PASS: portal roles cannot submit course registrations'
