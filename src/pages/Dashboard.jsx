@@ -1,6 +1,7 @@
 import AssociationLogo from '../components/AssociationLogo.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { createAnnouncementSignedUrl, listPublishedAnnouncements } from '../lib/announcements.js';
 import { downloadReceipt, generateReceipt, listReceiptRenewals } from '../lib/receipts.js';
 
 const PROFILE_LOAD_ERROR = 'Unable to load your profile. Please refresh the page or sign in again.';
@@ -22,6 +23,179 @@ function formatDate(value, timeZone) {
 function formatStatus(value) {
   if (!value) return 'Unknown';
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function AnnouncementAttachment({ attachment, announcementTitle }) {
+  const [url, setUrl] = useState(attachment.url);
+  const [expiresAt, setExpiresAt] = useState(attachment.expiresAt);
+  const [urlError, setUrlError] = useState(attachment.urlError || false);
+  const [imageBroken, setImageBroken] = useState(false);
+  const [imageRetried, setImageRetried] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function refreshUrl() {
+    setRefreshing(true);
+    try {
+      const signed = await createAnnouncementSignedUrl(attachment.path);
+      setUrl(signed.url);
+      setExpiresAt(signed.expiresAt);
+      setUrlError(false);
+      return true;
+    } catch (error) {
+      console.error('Announcement attachment URL refresh failed:', error);
+      setUrl('');
+      setExpiresAt(null);
+      setUrlError(true);
+      return false;
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!url || !expiresAt) return undefined;
+
+    const refreshDelay = Math.max(expiresAt - Date.now() - 5000, 0);
+    const timeoutId = window.setTimeout(refreshUrl, refreshDelay);
+    return () => window.clearTimeout(timeoutId);
+  }, [expiresAt, url]);
+
+  if (attachment.kind === 'image') {
+    return (
+      <div className="min-w-0 flex-1">
+        {url && !imageBroken ? (
+          <img
+            src={url}
+            alt={`${announcementTitle} — ${attachment.name}`}
+            className="max-h-72 w-full rounded-xl border border-slate-200 object-contain"
+            onError={() => {
+              if (!imageRetried) {
+                setImageRetried(true);
+                refreshUrl();
+              } else {
+                setImageBroken(true);
+              }
+            }}
+          />
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+            {urlError ? 'Unable to load this image.' : 'Image preview unavailable.'}
+          </div>
+        )}
+        {urlError && (
+          <button
+            type="button"
+            onClick={refreshUrl}
+            disabled={refreshing}
+            className="mt-2 min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50"
+          >
+            {refreshing ? 'Retrying…' : 'Retry image'}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (!url || urlError) {
+    return (
+      <div className="min-w-0">
+        <p role="status" className="break-all text-sm text-slate-700">
+          Unable to load PDF: {attachment.name}
+        </p>
+        <button
+          type="button"
+          onClick={refreshUrl}
+          disabled={refreshing}
+          className="mt-2 min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50"
+        >
+          {refreshing ? 'Retrying…' : 'Retry PDF'}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => {
+        if (expiresAt && expiresAt - Date.now() <= 5000) {
+          event.preventDefault();
+          refreshUrl();
+        }
+      }}
+      aria-live="polite"
+      className="inline-flex min-h-[44px] min-w-0 items-center break-all rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-900 underline"
+    >
+      {refreshing ? 'Refreshing PDF link…' : `PDF: ${attachment.name}`}
+    </a>
+  );
+}
+
+function PublishedAnnouncements() {
+  const [announcements, setAnnouncements] = useState(null);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    listPublishedAnnouncements().then(
+      (rows) => { if (active) setAnnouncements(rows); },
+      (error) => {
+        console.error('Announcement load failed:', error);
+        if (active) {
+          setAnnouncements([]);
+          setLoadError('Unable to load announcements. Please try again later.');
+        }
+      },
+    );
+
+    return () => { active = false; };
+  }, []);
+
+  return (
+    <section aria-labelledby="announcements-heading" className="mt-6 rounded-2xl border border-slate-300 bg-white p-4">
+      <h2 id="announcements-heading" className="text-lg font-extrabold">Announcements</h2>
+      {announcements === null ? (
+        <p role="status" className="mt-3 text-sm text-slate-700">Loading announcements…</p>
+      ) : loadError ? (
+        <p role="alert" className="mt-3 text-sm text-red-700">{loadError}</p>
+      ) : announcements.length === 0 ? (
+        <p className="mt-3 text-sm text-slate-700">There are no current announcements.</p>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {announcements.map((announcement) => (
+            <article key={announcement.id} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <h3 className="break-words text-base font-bold text-slate-900">{announcement.title}</h3>
+              <p className="mt-1 text-xs font-medium text-slate-600">
+                Published {formatDate(announcement.published_at, 'Asia/Kuala_Lumpur')}
+              </p>
+              <p className="mt-3 whitespace-pre-wrap break-words text-sm text-slate-800">{announcement.body}</p>
+
+              {announcement.attachmentError ? (
+                <p role="status" className="mt-3 text-sm text-amber-800">
+                  Attachments could not be loaded. The announcement is still available.
+                </p>
+              ) : announcement.attachments.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-600">No attachments.</p>
+              ) : (
+                <div className="mt-3 flex flex-wrap items-start gap-3">
+                  {announcement.attachments.map((attachment) => (
+                    <AnnouncementAttachment
+                      key={attachment.path}
+                      attachment={attachment}
+                      announcementTitle={announcement.title}
+                    />
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 }
 
 function OfficialReceipts({ userId }) {
@@ -222,6 +396,8 @@ export default function Dashboard() {
             </div>
           </div>
         </section>
+
+        {profile.id && <PublishedAnnouncements key={profile.id} />}
 
         <section className="mt-6 space-y-4">
           <Link
