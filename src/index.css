@@ -27,6 +27,37 @@ body {
   min-height: 100vh;
 }
 
+/* Keep the page background edge-to-edge, including behind fixed navigation. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+#root > main, #root > div.min-h-screen, nav.fixed, .fixed.inset-0 {
+  padding-left: calc(var(--safe-left) + var(--gutter, 0px));
+  padding-right: calc(var(--safe-right) + var(--gutter, 0px));
+}
+
+:is(main, nav, .fixed).px-4 { --gutter: 1rem; }
+.fixed.inset-0.p-4 { --gutter: 1rem; }
+
+#root > main {
+  padding-top: calc(var(--safe-top) + var(--page-top, 0px));
+  padding-bottom: calc(var(--safe-bottom) + var(--page-bottom, 0px));
+}
+
+main.py-8 { --page-top: 2rem; --page-bottom: 2rem; }
+main.pb-24 { --page-bottom: 6rem; }
+#root > div.min-h-screen { padding-bottom: var(--safe-bottom); }
+header.sticky { padding-top: var(--safe-top); }
+.fixed.inset-0.p-4 {
+  padding-top: calc(1rem + var(--safe-top));
+  padding-bottom: calc(1rem + var(--safe-bottom));
+  overflow-y: auto;
+}
+
 a {
   color: inherit;
   text-decoration: none;

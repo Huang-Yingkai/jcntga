@@ -58,7 +58,7 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f6f1e8] text-slate-900">
-      <header className="border-b border-slate-300 bg-white">
+      <header className="sticky top-0 z-30 border-b border-slate-300 bg-white">
         <nav aria-label="Main navigation" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <div className="w-[72px] shrink-0 lg:w-24 [&>img]:mb-0 [&>img]:w-full">
             <AssociationLogo />

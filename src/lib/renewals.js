@@ -1,6 +1,6 @@
 // src/lib/renewals.js
 // AP-4: Prevent duplicate pending renewal submissions (frontend part).
-import { supabase, proofPath, PROOF_BUCKET } from './supabase';
+import { supabase, proofPath, PROOF_BUCKET } from './supabase.js';
 
 // Returns true if this member already has a renewal waiting for review.
 export async function hasPendingRenewal(memberId) {
@@ -50,41 +50,3 @@ export async function submitRenewal(memberId, years, file) {
 
   return data;
 }
-
-/* ---------------------------------------------------------------
-   Example use in a React renewal page (adapt to your existing page):
-
-   import { useEffect, useState } from 'react';
-   import { hasPendingRenewal, submitRenewal } from '../lib/renewals';
-
-   const [pending, setPending] = useState(false);
-   const [submitting, setSubmitting] = useState(false);
-   const [message, setMessage] = useState('');
-
-   useEffect(() => {
-     hasPendingRenewal(profile.id).then(setPending);
-   }, [profile.id]);
-
-   async function handleSubmit(e) {
-     e.preventDefault();
-     if (submitting) return;          // stops double-clicks
-     setSubmitting(true);
-     setMessage('');
-     try {
-       await submitRenewal(profile.id, years, file);
-       setPending(true);
-       setMessage('Renewal submitted. Waiting for approval.');
-     } catch (err) {
-       setMessage(err.message);
-     } finally {
-       setSubmitting(false);
-     }
-   }
-
-   // In the JSX:
-   {pending && <p>You have a renewal waiting for approval.</p>}
-   <button type="submit" disabled={pending || submitting}>
-     {submitting ? 'Submitting…' : 'Submit renewal'}
-   </button>
-   {message && <p>{message}</p>}
----------------------------------------------------------------- */

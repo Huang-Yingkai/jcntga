@@ -1,9 +1,11 @@
 export function formatWhatsAppPhone(phone) {
-  const digits = String(phone ?? '').replace(/[\s-]/g, '').replace(/^\+/, '').replace(/^0/, '60');
-  return /^60[1-9]\d+$/.test(digits) ? digits : '';
+  const compact = String(phone ?? '').replace(/[\s-]/g, '');
+  const digits = compact.replace(/^(?:\+60|0060|0)/, '60');
+  return /^60(?:1\d{8,9}|[2-9]\d{7,8})$/.test(digits) ? digits : '';
 }
 
 export function reminderUrl(member, status, expiryDate) {
+  if (status !== 'expired' && status !== 'expiring soon') return null;
   const phone = formatWhatsAppPhone(member.phone);
   if (!phone) return null;
 

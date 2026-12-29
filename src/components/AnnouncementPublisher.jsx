@@ -9,6 +9,7 @@ export default function AnnouncementPublisher() {
   const [posts, setPosts] = useState([]);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState('loading');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -33,6 +34,7 @@ export default function AnnouncementPublisher() {
   }, [file]);
 
   function chooseImage(input) {
+    setReady(false);
     const image = input.files[0];
     const issue = image ? bannerError(image) : '';
     setError(issue);
@@ -43,6 +45,7 @@ export default function AnnouncementPublisher() {
 
   async function submit(event) {
     event.preventDefault();
+    if (!ready || !file || busy) return;
     const form = event.currentTarget;
     const values = new FormData(form);
     setBusy('publishing');
@@ -88,13 +91,14 @@ export default function AnnouncementPublisher() {
                 className="mt-2 block w-full truncate file:mr-3 file:rounded-lg file:bg-blue-900 file:px-3 file:py-3 file:text-white" />
             </label>
             <p className="mt-2 font-normal text-slate-600">JPEG or PNG, up to 5 MiB</p>
-            {preview && <img src={preview} alt="Banner preview" className="mt-4 max-h-64 w-full rounded-lg object-contain"
+            {preview && <img key={preview} src={preview} alt="Banner preview" className="mt-4 max-h-64 w-full rounded-lg object-contain"
+              onLoad={() => setReady(true)}
               onError={() => { setFile(null); setError('Unable to preview this image. Choose another file.'); }} />}
           </div>
           <div className="space-y-4">
             <label className="block">Title<input required name="title" maxLength={120} className={field} /></label>
             <label className="block">Short summary<textarea required name="summary" maxLength={500} rows={4} className={field} /></label>
-            <button disabled={!file || !!busy} className="min-h-12 w-full rounded-xl bg-emerald-700 px-4 text-white hover:bg-emerald-800 disabled:opacity-50">
+            <button disabled={!ready || !file || !!busy} className="min-h-12 w-full rounded-xl bg-emerald-700 px-4 text-white hover:bg-emerald-800 disabled:opacity-50">
               {busy === 'publishing' ? 'Publishing…' : 'Publish announcement'}
             </button>
           </div>

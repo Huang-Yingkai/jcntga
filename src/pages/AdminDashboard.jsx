@@ -1,3 +1,5 @@
+import AdminOverview from '../components/AdminOverview.jsx';
+import { directoryStatus, matchesStatus, expiryInfo } from '../lib/membership.js';
 import AssociationLogo from '../components/AssociationLogo.jsx';
 import AnnouncementPublisher from '../components/AnnouncementPublisher.jsx';
 import { useEffect, useMemo, useState } from 'react';
@@ -6,7 +8,7 @@ import { generateReceipt } from '../lib/receipts.js';
 import { reminderUrl } from '../lib/whatsapp.js';
 import { PROOF_BUCKET, getCurrentProfile, supabase } from '../lib/supabase.js';
 
-const TAB_OPTIONS = ['Pending Renewals', 'Member Directory', 'Announcements'];
+const TAB_OPTIONS = ['Overview', 'Pending Renewals', 'Member Directory', 'Announcements'];
 const STATUS_OPTIONS = ['All', 'active', 'expiring soon', 'expired', 'pending', 'inactive', 'deceased'];
 
 function formatDate(value) {
@@ -37,19 +39,13 @@ function getStatusClasses(status) {
   return 'border-slate-300 bg-slate-200 text-slate-800';
 }
 
-function directoryStatus(member) {
-  const status = member.membership_status;
-  if (status !== 'active' && status !== 'inactive') return status;
-  if (member.expiry_status === 'expired') return 'expired';
-  if (status === 'active' && member.expiry_status === 'expiring_soon') return 'expiring soon';
-  return status;
-}
-
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
-  const [activeTab, setActiveTab] = useState('Pending Renewals');
+  const [activeTab, setActiveTab] = useState('Overview');
   const [renewals, setRenewals] = useState([]);
+  const [membersFailed, setMembersFailed] = useState(false);
+  const [pendingFailed, setPendingFailed] = useState(false);
   const [members, setMembers] = useState([]);
   const [loadingRenewals, setLoadingRenewals] = useState(true);
   const [loadingMembers, setLoadingMembers] = useState(true);
@@ -76,14 +72,11 @@ export default function AdminDashboard() {
       const searchMatch =
         !normalized ||
         `${member.full_name || ''}`.toLowerCase().includes(normalized) ||
+        `${member.tg_num || ''}`.toLowerCase().includes(normalized) ||
         `${member.ic_number || ''}`.toLowerCase().includes(normalized) ||
         `${member.phone || ''}`.toLowerCase().includes(normalized);
 
-      const status = directoryStatus(member);
-      const matchesStatus = statusFilter === 'All' || statusFilter === status ||
-        (statusFilter === 'active' && status === 'expiring soon');
-
-      return searchMatch && matchesStatus;
+      return searchMatch && matchesStatus(member, statusFilter);
     });
   }, [memberSearch, members, statusFilter]);
 
@@ -112,8 +105,10 @@ export default function AdminDashboard() {
         throw fetchError;
       }
 
+      setPendingFailed(false);
       setRenewals(data ?? []);
     } catch (err) {
+      setPendingFailed(true);
       setError(err.message || 'Unable to load pending renewals.');
     }
   }
@@ -130,19 +125,15 @@ export default function AdminDashboard() {
         const result = await supabase.from('profiles').select('*').eq('role', 'member')
           .order('full_name', { ascending: true });
         if (result.error) throw result.error;
-        const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
-        data = result.data.map((row) => {
-          const days = (Date.parse(row.membership_expiry) - Date.parse(today)) / 86400000;
-          const expiry_status = !Number.isFinite(days) ? 'unknown' :
-            days < 0 ? 'expired' : days <= 30 ? 'expiring_soon' : 'valid';
-          return { ...row, expiry_status };
-        });
+        data = result.data.map(row => ({ ...row, expiry_status: expiryInfo(row.membership_expiry).status }));
       } else if (fetchError) {
         throw fetchError;
       }
 
+      setMembersFailed(false);
       setMembers(data ?? []);
     } catch (err) {
+      setMembersFailed(true);
       setError(err.message || 'Unable to load member directory.');
     }
   }
@@ -153,15 +144,14 @@ export default function AdminDashboard() {
     async function loadAdminScreen() {
       try {
         const currentProfile = await getCurrentProfile();
+        if (!active) return;
 
         if (!currentProfile || currentProfile.role !== 'admin') {
           navigate('/login', { replace: true });
           return;
         }
 
-        if (active) {
-          setProfile(currentProfile);
-        }
+        setProfile(currentProfile);
 
         await Promise.all([loadPendingRenewals(), loadMembers()]);
       } catch (err) {
@@ -328,6 +318,15 @@ export default function AdminDashboard() {
     }
   };
 
+  if (profile?.role !== 'admin') {
+    return (
+      <main className="min-h-screen bg-[#f5efe7] px-4 py-8 text-slate-900">
+        {error ? <p role="alert">{error} <a className="underline" href="/login">Sign in again</a></p>
+          : <p role="status">Checking admin access…</p>}
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#f5efe7] text-slate-900">
       <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8">
@@ -365,7 +364,7 @@ export default function AdminDashboard() {
           </div>
         ) : null}
 
-        <div className="mb-6 grid w-full gap-3 rounded-2xl border border-slate-300 bg-white p-3 shadow-sm md:grid-cols-3">
+        <div className="mb-6 grid w-full gap-3 rounded-2xl border border-slate-300 bg-white p-3 shadow-sm grid-cols-2 lg:grid-cols-4">
           {TAB_OPTIONS.map((tab) => {
             const isActive = activeTab === tab;
             const tabCount = { 'Pending Renewals': pendingCount, 'Member Directory': members.length }[tab];
@@ -377,14 +376,14 @@ export default function AdminDashboard() {
                 aria-pressed={isActive}
                 onClick={() => setActiveTab(tab)}
                 className={[
-                  'min-h-[52px] rounded-xl border-2 px-4 py-3 text-left font-bold transition',
+                  'min-h-[52px] min-w-0 rounded-xl border-2 px-2 py-3 text-left text-sm font-bold transition sm:px-4 sm:text-base',
                   isActive
                     ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
                     : 'border-slate-300 bg-slate-100 text-slate-800 hover:border-slate-500',
                 ].join(' ')}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <span>{tab}</span>
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{tab}</span>
                   {tabCount !== undefined && (
                     <span
                       className={[
@@ -428,6 +427,17 @@ export default function AdminDashboard() {
             </button>
           </div>
         ))}
+
+        {activeTab === 'Overview' && (
+          <AdminOverview members={loadingMembers || membersFailed ? null : members}
+            pending={loadingRenewals || pendingFailed ? null : pendingCount}
+            onPending={() => setActiveTab('Pending Renewals')}
+            onDirectory={filter => {
+              setMemberSearch('');
+              setStatusFilter(filter);
+              setActiveTab('Member Directory');
+            }} />
+        )}
 
         {activeTab === 'Pending Renewals' && (
           <section className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
@@ -531,7 +541,7 @@ export default function AdminDashboard() {
                 type="text"
                 value={memberSearch}
                 onChange={(event) => setMemberSearch(event.target.value)}
-                placeholder="Search by name, IC, or phone"
+                placeholder="Search by name, TG, IC, or phone"
                 className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base text-slate-900 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-200 lg:max-w-md"
               />
 
@@ -558,11 +568,11 @@ export default function AdminDashboard() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="min-w-full border-separate border-spacing-y-2 text-left text-sm">
-                  <thead>
+                <table className="block w-full border-separate border-spacing-y-2 text-left text-sm lg:table">
+                  <thead className="hidden lg:table-header-group">
                     <tr className="text-slate-600">
                       <th className="px-3 py-2 font-bold uppercase tracking-[0.12em]">Full Name</th>
-                      <th className="px-3 py-2 font-bold uppercase tracking-[0.12em]">IC Number</th>
+                      <th className="px-3 py-2 font-bold uppercase tracking-[0.12em]">TG Number</th>
                       <th className="px-3 py-2 font-bold uppercase tracking-[0.12em]">Phone</th>
                       <th className="px-3 py-2 font-bold uppercase tracking-[0.12em]">Languages</th>
                       <th className="px-3 py-2 font-bold uppercase tracking-[0.12em]">Status</th>
@@ -570,7 +580,7 @@ export default function AdminDashboard() {
                       <th className="px-3 py-2 font-bold uppercase tracking-[0.12em]">Action</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="grid gap-3 sm:grid-cols-2 lg:table-row-group">
                     {filteredMembers.map((member) => {
                       const statusLabel = directoryStatus(member);
                       const expiryDate = formatDate(member.membership_expiry);
@@ -578,22 +588,29 @@ export default function AdminDashboard() {
                       const url = showReminder && reminderUrl(member, statusLabel, expiryDate);
 
                       return (
-                        <tr key={member.id} className="rounded-xl bg-slate-50 text-slate-900 shadow-sm">
-                          <td className="rounded-l-xl border border-r-0 border-slate-200 px-3 py-3 font-semibold">{member.full_name || '—'}</td>
-                          <td className="border border-r-0 border-slate-200 px-3 py-3">{member.ic_number || '—'}</td>
-                          <td className="border border-r-0 border-slate-200 px-3 py-3">{member.phone || '—'}</td>
-                          <td className="border border-r-0 border-slate-200 px-3 py-3">{Array.isArray(member.languages) ? member.languages.join(', ') : '—'}</td>
+                        <tr key={member.id} className="block min-w-0 rounded-xl bg-slate-50 text-slate-900 shadow-sm max-lg:border max-lg:border-slate-200 max-lg:p-3 max-lg:[&>td]:block max-lg:[&>td]:border-0 max-lg:[&>td]:p-1 lg:table-row">
+                          <td className="rounded-l-xl border border-r-0 border-slate-200 px-3 py-3 font-semibold">
+                            <div className="flex items-center gap-2">
+                              <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-950 text-white lg:hidden">
+                                {member.full_name?.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'}
+                              </span>
+                              <span className="min-w-0 [overflow-wrap:anywhere]">{member.full_name || '—'}</span>
+                            </div>
+                          </td>
+                          <td className="border border-r-0 border-slate-200 px-3 py-3"><span className="lg:hidden">TG number · </span>{member.tg_num || '—'}</td>
+                          <td className="border border-r-0 border-slate-200 px-3 py-3"><span className="lg:hidden">Phone · </span>{member.phone || '—'}</td>
+                          <td className="border border-r-0 border-slate-200 px-3 py-3"><span className="lg:hidden">Languages · </span>{Array.isArray(member.languages) ? member.languages.join(', ') : '—'}</td>
                           <td className="border border-r-0 border-slate-200 px-3 py-3">
                             <span className={['inline-flex rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.12em]', getStatusClasses(statusLabel)].join(' ')}>
                               {statusLabel}
                             </span>
                           </td>
-                          <td className="border border-r-0 border-slate-200 px-3 py-3">{expiryDate}</td>
+                          <td className="border border-r-0 border-slate-200 px-3 py-3"><span className="lg:hidden">Expiry · </span>{expiryDate}</td>
                           <td className="rounded-r-xl border border-slate-200 px-3 py-3">
                             <button
                               type="button"
                               onClick={() => openMemberDetails(member)}
-                              className="min-h-[44px] rounded-xl border-2 border-slate-800 bg-slate-900 px-3 py-2 text-xs font-bold text-white"
+                              className="max-lg:w-full min-h-[44px] rounded-xl border-2 border-slate-800 bg-slate-900 px-3 py-2 text-xs font-bold text-white"
                             >
                               View Details
                             </button>
@@ -603,7 +620,7 @@ export default function AdminDashboard() {
                                 disabled={!url}
                                 title={url ? 'Open WhatsApp in a new tab' : 'No valid Malaysian phone number'}
                                 onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
-                                className="mt-2 block min-h-[44px] rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
+                                className="mt-2 block max-lg:w-full min-h-[44px] rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
                               >
                                 Send WhatsApp Reminder
                               </button>
@@ -660,7 +677,7 @@ export default function AdminDashboard() {
 
       {selectedMember ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-300 bg-white p-5 shadow-2xl">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-300 bg-white p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h3 className="text-xl font-extrabold text-slate-900">Member Details</h3>
               <button
@@ -677,6 +694,7 @@ export default function AdminDashboard() {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Full Name</p>
                 <p className="mt-2 text-base font-semibold text-slate-900">{selectedMember.full_name || '—'}</p>
+                <p className="text-sm text-slate-600">IC number · {selectedMember.ic_number || 'Not set'}</p>
               </div>
 
               <form onSubmit={saveTgNumber} className="rounded-xl border border-slate-200 bg-slate-50 p-3">

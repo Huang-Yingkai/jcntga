@@ -1,7 +1,9 @@
 import AssociationLogo from '../components/AssociationLogo.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PROOF_BUCKET, getCurrentProfile, proofPath, supabase } from '../lib/supabase.js';
+import { latestRenewal } from '../lib/membership.js';
+import { submitRenewal } from '../lib/renewals.js';
+import { getCurrentProfile, supabase } from '../lib/supabase.js';
 
 const YEAR_OPTIONS = [
   { years: 1, amount: 100, label: '1 year', value: 'RM 100' },
@@ -10,6 +12,7 @@ const YEAR_OPTIONS = [
 ];
 
 export default function Renew() {
+  const [request, setRequest] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [years, setYears] = useState(1);
@@ -24,11 +27,15 @@ export default function Renew() {
     async function loadProfile() {
       try {
         const currentProfile = await getCurrentProfile();
+        if (currentProfile?.role !== 'member') throw new Error('Member sign-in required.');
+        const row = await latestRenewal(supabase, currentProfile.id);
         if (active) {
+          setRequest(row);
           setProfile(currentProfile);
         }
       } catch (err) {
         if (active) {
+          setError('Unable to check renewal status. Sign in as a member or refresh to try again.');
           setProfile(null);
         }
       } finally {
@@ -49,6 +56,7 @@ export default function Renew() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting || request?.status === 'pending') return;
     setError('');
     setSuccess('');
 
@@ -65,34 +73,11 @@ export default function Renew() {
     setSubmitting(true);
 
     try {
-      const filePath = proofPath(profile.id, selectedFile.name);
-      const { error: uploadError } = await supabase.storage
-        .from(PROOF_BUCKET)
-        .upload(filePath, selectedFile, {
-          cacheControl: '3600',
-          upsert: false,
-          contentType: selectedFile.type || 'application/octet-stream',
-        });
-
-      if (uploadError) {
-        throw uploadError;
-      }
-
-      const { error: insertError } = await supabase.from('renewals').insert([
-        {
-          member_id: profile.id,
-          years,
-          proof_path: filePath,
-        },
-      ]);
-
-      if (insertError) {
-        throw insertError;
-      }
-
+      const row = await submitRenewal(profile.id, years, selectedFile);
+      setRequest(row);
       setSuccess(`Renewal request submitted successfully for ${selectedPlan.label}. Payment proof uploaded.`);
       setSelectedFile(null);
-      event.target.reset();
+
     } catch (err) {
       setError(err.message || 'Unable to submit your renewal request.');
     } finally {
@@ -109,6 +94,14 @@ export default function Renew() {
           <h1 className="mt-2 text-2xl font-extrabold text-slate-900">Renew Membership</h1>
         </header>
 
+        {request?.status === 'rejected' && <p className="mb-4 break-words rounded-xl bg-red-50 p-4 text-red-900">Previous request rejected: {request.reject_reason}. Please submit corrected proof below.</p>}
+        {loadingProfile ? <p role="status">Checking renewal status…</p> : !profile ? <p role="alert">{error}</p> : request?.status === 'pending' ? (
+          <section role="status" className="rounded-2xl border border-blue-200 bg-white p-5">
+            <h2 className="font-bold text-blue-950">Awaiting approval</h2>
+            <p className="my-3">{success || 'Your payment proof is awaiting verification. No further payment is needed.'}</p>
+            <Link className="font-bold underline" to="/dashboard">Return to dashboard</Link>
+          </section>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <section className="rounded-2xl border-2 border-slate-300 bg-white p-4 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Membership term</p>
@@ -175,11 +168,7 @@ export default function Renew() {
             </div>
           ) : null}
 
-          {success ? (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
-              {success}
-            </div>
-          ) : null}
+
 
           <button
             type="submit"
@@ -189,6 +178,7 @@ export default function Renew() {
             {submitting ? 'Submitting...' : `Submit Renewal - ${selectedPlan.value}`}
           </button>
         </form>
+        )}
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 border-t border-slate-300 bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur-sm">

@@ -1,3 +1,5 @@
+import AnnouncementFeed from '../components/AnnouncementFeed.jsx';
+import { expiryInfo, directoryStatus, latestRenewal } from '../lib/membership.js';
 import AssociationLogo from '../components/AssociationLogo.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -60,7 +62,7 @@ function OfficialReceipts({ userId }) {
   const buttonStyle = 'min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50';
 
   return (
-    <section aria-labelledby="official-receipts-heading" className="mt-6 rounded-2xl border border-slate-300 bg-white p-4">
+    <section id="receipts" aria-labelledby="official-receipts-heading" className="mt-6 rounded-2xl border border-slate-300 bg-white p-4">
       <h2 id="official-receipts-heading" className="text-lg font-extrabold">Official receipts</h2>
       {loadError && <p role="alert" className="mt-3 text-sm text-red-700">{loadError}</p>}
       {!loadError && renewals === null && <p role="status" className="mt-3 text-sm">Loading receipts…</p>}
@@ -103,6 +105,7 @@ function OfficialReceipts({ userId }) {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const [request, setRequest] = useState(null);
   const [profile, setProfile] = useState({});
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -112,7 +115,7 @@ export default function Dashboard() {
 
     async function loadProfile() {
       try {
-        const { getCurrentProfile } = await import('../lib/supabase.js');
+        const { getCurrentProfile, supabase } = await import('../lib/supabase.js');
         const currentProfile = await getCurrentProfile();
 
         if (!isMounted) return;
@@ -125,6 +128,11 @@ export default function Dashboard() {
         }
 
         setProfile(currentProfile);
+        if (currentProfile.role === 'member') {
+          const row = await latestRenewal(supabase, currentProfile.id).catch(() => false);
+          if (!isMounted) return;
+          setRequest(row);
+        }
         setLoadError('');
       } catch (error) {
         console.error('Profile load failed:', error);
@@ -146,16 +154,19 @@ export default function Dashboard() {
     };
   }, []);
 
+  const expiry = expiryInfo(profile.membership_expiry);
+  const memberStatus = directoryStatus({ ...profile, expiry_status: expiry.status });
   const statusClasses = useMemo(() => {
-    const status = (profile.membership_status || '').toLowerCase();
+    const status = memberStatus;
+    if (status === 'expired') return 'bg-red-100 text-red-900 border-red-300';
     if (status === 'active') {
       return 'bg-emerald-100 text-emerald-900 border-emerald-300';
     }
-    if (status === 'pending') {
+    if (status === 'pending' || status === 'expiring soon') {
       return 'bg-amber-100 text-amber-900 border-amber-300';
     }
     return 'bg-slate-200 text-slate-800 border-slate-300';
-  }, [profile.membership_status]);
+  }, [memberStatus]);
 
   const handleSignOut = async () => {
     try {
@@ -178,7 +189,7 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center gap-2">
             <div className="rounded-full border-2 border-blue-800 bg-blue-100 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-blue-900">
-              {loading ? 'Loading' : formatStatus(profile.membership_status)}
+              {loading ? 'Loading' : formatStatus(memberStatus)}
             </div>
             <button
               type="button"
@@ -218,11 +229,22 @@ export default function Dashboard() {
 
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
               <p className="text-[11px] uppercase tracking-[0.16em] text-slate-300">Membership expiry</p>
-              <p className="mt-2 text-lg font-bold text-white">{formatDate(profile.membership_expiry)}</p>
+              <p className="mt-2 text-lg font-bold text-white">{formatDate(profile.membership_expiry, 'Asia/Kuala_Lumpur')}</p>
+              <p className="text-sm text-amber-100">{expiry.label}</p>
             </div>
           </div>
         </section>
 
+        {profile.role === 'member' && request && (
+          <section className="mt-4 rounded-2xl border border-blue-200 bg-white p-4 text-sm">
+            <h2 className="font-extrabold text-blue-950">Latest renewal · {formatStatus(request.status)}</h2>
+            <p className="mt-1">Submitted {formatDate(request.created_at, 'Asia/Kuala_Lumpur')} · {request.years} year{request.years === 1 ? '' : 's'}</p>
+            {request.status === 'pending' && <p className="mt-1 text-blue-900">Payment proof received. Awaiting verification.</p>}
+            {request.status === 'rejected' && <p className="mt-1 break-words text-red-800">Reason: {request.reject_reason}</p>}
+            {request.status === 'approved' && <p className="mt-1 text-emerald-800"><a href="#receipts" className="underline">View official receipts</a></p>}
+          </section>
+        )}
+        {request === false && <p role="alert" className="mt-3">Renewal status unavailable. Check the Renew page before paying.</p>}
         <section className="mt-6 space-y-4">
           <Link
             to="/profile"
@@ -231,13 +253,14 @@ export default function Dashboard() {
             View Profile
           </Link>
 
-          <Link
+          {!loading && profile.role === 'member' && request?.status !== 'pending' && <Link
             to="/renew"
             className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-amber-500 px-4 py-3 text-base font-bold text-slate-900 shadow-[0_8px_18px_rgba(245,158,11,0.28)] transition hover:bg-amber-400"
           >
-            Renew Membership
-          </Link>
+            {request?.status === 'rejected' ? 'Resubmit payment proof' : request === false ? 'Check renewal status' : 'Renew Membership'}
+          </Link>}
         </section>
+        {profile.id && profile.role === 'member' && <AnnouncementFeed />}
         {profile.id && profile.role === 'member' && <OfficialReceipts key={profile.id} userId={profile.id} />}
       </div>
 
