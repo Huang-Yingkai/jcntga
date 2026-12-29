@@ -1,10 +1,12 @@
 import AssociationLogo from '../components/AssociationLogo.jsx';
+import AnnouncementPublisher from '../components/AnnouncementPublisher.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { generateReceipt } from '../lib/receipts.js';
+import { reminderUrl } from '../lib/whatsapp.js';
 import { PROOF_BUCKET, getCurrentProfile, supabase } from '../lib/supabase.js';
 
-const TAB_OPTIONS = ['Pending Renewals', 'Member Directory'];
+const TAB_OPTIONS = ['Pending Renewals', 'Member Directory', 'Announcements'];
 const STATUS_OPTIONS = ['All', 'active', 'expiring soon', 'expired', 'pending', 'inactive', 'deceased'];
 
 function formatDate(value) {
@@ -363,7 +365,7 @@ export default function AdminDashboard() {
           </div>
         ) : null}
 
-        <div className="mb-6 grid w-full gap-3 rounded-2xl border border-slate-300 bg-white p-3 shadow-sm md:grid-cols-2">
+        <div className="mb-6 grid w-full gap-3 rounded-2xl border border-slate-300 bg-white p-3 shadow-sm md:grid-cols-3">
           {TAB_OPTIONS.map((tab) => {
             const isActive = activeTab === tab;
             const tabCount = { 'Pending Renewals': pendingCount, 'Member Directory': members.length }[tab];
@@ -520,6 +522,8 @@ export default function AdminDashboard() {
           </section>
         )}
 
+        {activeTab === 'Announcements' && <AnnouncementPublisher />}
+
         {activeTab === 'Member Directory' && (
           <section className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
             <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -569,6 +573,9 @@ export default function AdminDashboard() {
                   <tbody>
                     {filteredMembers.map((member) => {
                       const statusLabel = directoryStatus(member);
+                      const expiryDate = formatDate(member.membership_expiry);
+                      const showReminder = statusLabel === 'expiring soon' || statusLabel === 'expired';
+                      const url = showReminder && reminderUrl(member, statusLabel, expiryDate);
 
                       return (
                         <tr key={member.id} className="rounded-xl bg-slate-50 text-slate-900 shadow-sm">
@@ -581,7 +588,7 @@ export default function AdminDashboard() {
                               {statusLabel}
                             </span>
                           </td>
-                          <td className="border border-r-0 border-slate-200 px-3 py-3">{formatDate(member.membership_expiry)}</td>
+                          <td className="border border-r-0 border-slate-200 px-3 py-3">{expiryDate}</td>
                           <td className="rounded-r-xl border border-slate-200 px-3 py-3">
                             <button
                               type="button"
@@ -590,6 +597,17 @@ export default function AdminDashboard() {
                             >
                               View Details
                             </button>
+                            {showReminder && (
+                              <button
+                                type="button"
+                                disabled={!url}
+                                title={url ? 'Open WhatsApp in a new tab' : 'No valid Malaysian phone number'}
+                                onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+                                className="mt-2 block min-h-[44px] rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
+                              >
+                                Send WhatsApp Reminder
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
