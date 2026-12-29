@@ -4,6 +4,10 @@ export const ANNOUNCEMENTS_BUCKET = 'announcements';
 export const ANNOUNCEMENT_SIGNED_URL_SECONDS = 60;
 const ATTACHMENT_PAGE_SIZE = 100;
 
+export function announcementAttachmentDisplayName(name) {
+  return name.replace(/--[0-9a-f]{8}(?=\.[^.]+$)/i, '');
+}
+
 function getAttachmentKind(file) {
   const mimeType = (file.metadata?.mimetype || file.metadata?.contentType || '').toLowerCase();
   if (mimeType === 'image/jpeg' || mimeType === 'image/png' || mimeType === 'application/pdf') {
@@ -51,6 +55,74 @@ async function listAnnouncementFiles(announcementId) {
   return files;
 }
 
+export async function listAdminAnnouncements() {
+  const { data, error } = await supabase
+    .from('announcements')
+    .select('id, title, body, created_at, published_at, expires_at')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return Promise.all((data ?? []).map(async (announcement) => ({
+    ...announcement,
+    attachments: (await listAnnouncementFiles(announcement.id))
+      .filter((file) => file.id && file.name)
+      .map((file) => ({
+        name: file.name,
+        displayName: announcementAttachmentDisplayName(file.name),
+        path: `${announcement.id}/${file.name}`,
+      })),
+  })));
+}
+
+export async function uploadAnnouncementAttachment(announcementId, path, file) {
+  const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error('Choose a JPEG, PNG, or PDF file.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Each attachment must be 5 MB or smaller.');
+  }
+  if (!path.startsWith(`${announcementId}/`)) {
+    throw new Error('The attachment path does not match this announcement.');
+  }
+
+  const { error } = await supabase.storage
+    .from(ANNOUNCEMENTS_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+
+  if (error) throw error;
+}
+
+export async function removeAnnouncementAttachment(path) {
+  const { error } = await supabase.storage.from(ANNOUNCEMENTS_BUCKET).remove([path]);
+  if (error) throw error;
+}
+
+export async function deleteAnnouncementWithFiles(announcementId) {
+  const files = await listAnnouncementFiles(announcementId);
+  const paths = files
+    .filter((file) => file.id && file.name)
+    .map((file) => `${announcementId}/${file.name}`);
+
+  for (let offset = 0; offset < paths.length; offset += ATTACHMENT_PAGE_SIZE) {
+    const { error } = await supabase.storage
+      .from(ANNOUNCEMENTS_BUCKET)
+      .remove(paths.slice(offset, offset + ATTACHMENT_PAGE_SIZE));
+    if (error) throw error;
+  }
+
+  const { data, error } = await supabase
+    .from('announcements')
+    .delete()
+    .eq('id', announcementId)
+    .select('id')
+    .single();
+
+  if (error) throw error;
+  if (!data) throw new Error('The announcement row was not deleted.');
+}
+
 async function loadAnnouncementAttachments(announcementId) {
   try {
     const files = await listAnnouncementFiles(announcementId);
@@ -62,10 +134,24 @@ async function loadAnnouncementAttachments(announcementId) {
       const path = `${announcementId}/${file.name}`;
       try {
         const signed = await createAnnouncementSignedUrl(path);
-        return { name: file.name, kind, path, ...signed };
+        return {
+          name: file.name,
+          displayName: announcementAttachmentDisplayName(file.name),
+          kind,
+          path,
+          ...signed,
+        };
       } catch (error) {
         console.error('Announcement attachment URL creation failed:', error);
-        return { name: file.name, kind, path, url: '', expiresAt: null, urlError: true };
+        return {
+          name: file.name,
+          displayName: announcementAttachmentDisplayName(file.name),
+          kind,
+          path,
+          url: '',
+          expiresAt: null,
+          urlError: true,
+        };
       }
     }));
 

@@ -66,7 +66,7 @@ function AnnouncementAttachment({ attachment, announcementTitle }) {
         {url && !imageBroken ? (
           <img
             src={url}
-            alt={`${announcementTitle} — ${attachment.name}`}
+            alt={`${announcementTitle} — ${attachment.displayName || attachment.name}`}
             className="max-h-72 w-full rounded-xl border border-slate-200 object-contain"
             onError={() => {
               if (!imageRetried) {
@@ -100,7 +100,7 @@ function AnnouncementAttachment({ attachment, announcementTitle }) {
     return (
       <div className="min-w-0">
         <p role="status" className="break-all text-sm text-slate-700">
-          Unable to load PDF: {attachment.name}
+          Unable to load PDF: {attachment.displayName || attachment.name}
         </p>
         <button
           type="button"
@@ -128,7 +128,7 @@ function AnnouncementAttachment({ attachment, announcementTitle }) {
       aria-live="polite"
       className="inline-flex min-h-[44px] min-w-0 items-center break-all rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-900 underline"
     >
-      {refreshing ? 'Refreshing PDF link…' : `PDF: ${attachment.name}`}
+      {refreshing ? 'Refreshing PDF link…' : `PDF: ${attachment.displayName || attachment.name}`}
     </a>
   );
 }
