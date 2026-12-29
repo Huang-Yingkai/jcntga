@@ -7,3 +7,11 @@ content_path = "./supabase/templates/recovery.html"
 [functions.generate-receipt]
 # The function verifies the caller's bearer token with Supabase Auth.
 verify_jwt = false
+
+[functions.invite-member]
+# The function verifies the bearer token and the caller's current profile role.
+verify_jwt = false
+
+[auth.email.template.invite]
+subject = "Join the JCNTGA member portal"
+content_path = "./supabase/templates/invite.html"

@@ -39,12 +39,22 @@ export default function AnnouncementFeed() {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    const now = new Date().toISOString();
-    supabase.from('announcements').select('id,title,body,published_at,expires_at')
-      .lte('published_at', now).or(`expires_at.is.null,expires_at.gt.${now}`)
-      .order('published_at', { ascending: false })
-      .then(({ data, error }) => { if (active) setPosts(error ? false : data); });
-    return () => { active = false; };
+    function refresh() {
+      if (document.hidden) return;
+      const now = new Date().toISOString();
+      supabase.from('announcements').select('id,title,body,published_at,expires_at')
+        .lte('published_at', now).or(`expires_at.is.null,expires_at.gt.${now}`)
+        .order('published_at', { ascending: false })
+        .then(({ data, error }) => { if (active) setPosts(error ? false : data); });
+    }
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [retry]);
   useEffect(() => {
     const next = posts && Math.min(...posts.filter(p => p.expires_at).map(p => Date.parse(p.expires_at)));

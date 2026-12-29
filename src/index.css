@@ -51,7 +51,20 @@ body {
 main.py-8 { --page-top: 2rem; --page-bottom: 2rem; }
 main.pb-24 { --page-bottom: 6rem; }
 #root > div.min-h-screen { padding-bottom: var(--safe-bottom); }
-header.sticky { padding-top: var(--safe-top); }
+header.sticky:not(.portal-header) { padding-top: var(--safe-top); }
+.portal-header {
+  top: 0;
+  padding-top: calc(.75rem + var(--safe-top));
+  margin-top: calc(-1 * var(--safe-top));
+  border-radius: 0 0 1rem 1rem;
+}
+nav a[aria-current="page"] { color: white; }
+button:enabled { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+html { scroll-padding-top: calc(6rem + var(--safe-top)); }
+@media (max-width: 639px) {
+  input, textarea, select { font-size: 1rem; }
+}
 .fixed.inset-0.p-4 {
   padding-top: calc(1rem + var(--safe-top));
   padding-bottom: calc(1rem + var(--safe-bottom));

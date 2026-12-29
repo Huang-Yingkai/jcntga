@@ -12,12 +12,40 @@ async function checked(request) {
   return data;
 }
 
-export function listPublished(client) {
-  return checked(client.from(bucket).select('id,title,body,published_at')
-    .lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }));
+const columns = 'id,title,body,published_at,expires_at';
+
+export function listAnnouncements(client) {
+  return checked(client.from(bucket).select(columns)
+    .not('published_at', 'is', null).order('published_at', { ascending: false }));
 }
 
-export async function publishAnnouncement(client, title, body, file) {
+export function malaysiaInput(value) {
+  return value ? new Date(Date.parse(value) + 8 * 3600000).toISOString().slice(0, 16) : '';
+}
+
+export function schedule(start, end, post = null, now = Date.now()) {
+  const parse = (value, original) => value === malaysiaInput(original) && original
+    ? original : new Date(value + ':00+08:00').toISOString();
+  const published_at = start ? parse(start, post?.published_at) : new Date(now).toISOString();
+  const expires_at = end ? parse(end, post?.expires_at) : null;
+  if (expires_at && Date.parse(expires_at) <= Date.parse(published_at)) {
+    throw new Error('Expiry must be later than publication.');
+  }
+  return { published_at, expires_at };
+}
+
+export function announcementStatus(post, now = Date.now()) {
+  if (Date.parse(post.published_at) > now) return 'Scheduled';
+  return Date.parse(post.expires_at) <= now ? 'Expired' : 'Published';
+}
+
+export async function editAnnouncement(client, post, title, body, dates) {
+  if (!title.trim() || !body.trim()) throw new Error('Enter a title and summary.');
+  return checked(client.from(bucket).update({ title: title.trim(), body: body.trim(), ...dates })
+    .eq('id', post.id).select(columns).single());
+}
+
+export async function publishAnnouncement(client, title, body, file, dates = schedule('', '')) {
   const issue = bannerError(file);
   if (issue) throw new Error(issue);
   if (!title.trim() || !body.trim()) throw new Error('Enter a title and summary.');
@@ -27,8 +55,8 @@ export async function publishAnnouncement(client, title, body, file) {
   const path = `${id}/banner.${file.type === 'image/png' ? 'png' : 'jpg'}`;
   try {
     await checked(client.storage.from(bucket).upload(path, file));
-    return await checked(client.from(bucket).update({ published_at: new Date().toISOString() })
-      .eq('id', id).select('id,title,body,published_at').single());
+    return await checked(client.from(bucket).update(dates)
+      .eq('id', id).select(columns).single());
   } catch (error) {
     // A lost response may mean publishing succeeded. Never remove a published banner.
     try {

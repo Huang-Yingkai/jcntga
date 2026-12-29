@@ -1,6 +1,8 @@
+import MemberEditor from '../components/MemberEditor.jsx';
+import { readDirectory, exportDirectory } from '../lib/directory.js';
 import AdminOverview from '../components/AdminOverview.jsx';
-import { directoryStatus, matchesStatus, expiryInfo } from '../lib/membership.js';
-import AssociationLogo from '../components/AssociationLogo.jsx';
+import { directoryStatus, matchesStatus } from '../lib/membership.js';
+import { PortalHeader, PortalNav, Modal } from '../components/PortalUI.jsx';
 import AnnouncementPublisher from '../components/AnnouncementPublisher.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -57,9 +59,7 @@ export default function AdminDashboard() {
   const [previewTitle, setPreviewTitle] = useState('');
   const [previewIsPdf, setPreviewIsPdf] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
-  const [tgNumber, setTgNumber] = useState('');
-  const [savingTgNumber, setSavingTgNumber] = useState(false);
-  const [tgNumberFeedback, setTgNumberFeedback] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
   const [memberSearch, setMemberSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -115,21 +115,7 @@ export default function AdminDashboard() {
 
   async function loadMembers() {
     try {
-      let { data, error: fetchError } = await supabase
-        .from('member_expiry')
-        .select('*')
-        .order('full_name', { ascending: true });
-
-      // During rollout PostgREST may not have migration 014 in its schema cache yet.
-      if (fetchError?.code === 'PGRST205') {
-        const result = await supabase.from('profiles').select('*').eq('role', 'member')
-          .order('full_name', { ascending: true });
-        if (result.error) throw result.error;
-        data = result.data.map(row => ({ ...row, expiry_status: expiryInfo(row.membership_expiry).status }));
-      } else if (fetchError) {
-        throw fetchError;
-      }
-
+      const data = await readDirectory(supabase);
       setMembersFailed(false);
       setMembers(data ?? []);
     } catch (err) {
@@ -258,37 +244,8 @@ export default function AdminDashboard() {
     }
   };
 
-  function openMemberDetails(member) {
-    setSelectedMember(member);
-    setTgNumber(member.tg_num ?? '');
-    setTgNumberFeedback(null);
-  }
-
-  async function saveTgNumber(event) {
-    event.preventDefault();
-    const memberId = selectedMember.id;
-    setSavingTgNumber(true);
-    setTgNumberFeedback(null);
-    try {
-      const { data, error: updateError } = await supabase.from('profiles')
-        .update({ tg_num: tgNumber.trim() || null })
-        .eq('id', memberId)
-        .select('tg_num')
-        .single();
-      if (updateError) throw updateError;
-      setMembers((rows) => rows.map((row) => row.id === memberId ? { ...row, ...data } : row));
-      setSelectedMember((member) => ({ ...member, ...data }));
-      setTgNumber(data.tg_num ?? '');
-      setTgNumberFeedback({ message: 'TG Number saved.' });
-    } catch {
-      setTgNumberFeedback({ message: 'Unable to save the TG Number. Please try again.', error: true });
-    } finally {
-      setSavingTgNumber(false);
-    }
-  }
-
-  const handleReject = async (renewal) => {
-    const reason = window.prompt('Enter a reason for rejecting this renewal request:');
+  const handleReject = async (renewal, reason) => {
+    setRejecting(null);
 
     if (!reason || !reason.trim()) {
       setError('A rejection reason is required.');
@@ -328,29 +285,11 @@ export default function AdminDashboard() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f5efe7] text-slate-900">
-      <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8">
-        <header className="mb-6 rounded-2xl border border-slate-800 bg-slate-900 px-5 py-4 text-white shadow-[0_16px_36px_rgba(15,23,42,0.18)]">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.24em] text-amber-300">JCNTGA</p>
-              <AssociationLogo />
-              <h1 className="mt-2 text-2xl font-extrabold tracking-tight md:text-3xl">Admin</h1>
-            </div>
+    <main className="min-h-screen bg-[#f5efe7] pb-24 text-slate-900">
+      <div className="mx-auto max-w-6xl px-4 pb-6 lg:px-8">
+        <PortalHeader title={activeTab} signOut={handleSignOut} />
 
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="min-h-[44px] rounded-xl border-2 border-white bg-white px-4 py-2 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-slate-100"
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </header>
-
-        {profile ? (
+        {activeTab === 'Overview' ? (
           <div className="mb-6 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
@@ -364,7 +303,7 @@ export default function AdminDashboard() {
           </div>
         ) : null}
 
-        <div className="mb-6 grid w-full gap-3 rounded-2xl border border-slate-300 bg-white p-3 shadow-sm grid-cols-2 lg:grid-cols-4">
+        <div className="mb-6 hidden w-full gap-3 lg:grid rounded-2xl border border-slate-300 bg-white p-3 shadow-sm grid-cols-2 lg:grid-cols-4">
           {TAB_OPTIONS.map((tab) => {
             const isActive = activeTab === tab;
             const tabCount = { 'Pending Renewals': pendingCount, 'Member Directory': members.length }[tab];
@@ -517,7 +456,7 @@ export default function AdminDashboard() {
 
                         <button
                           type="button"
-                          onClick={() => handleReject(renewal)}
+                          onClick={() => setRejecting(renewal)}
                           disabled={busyId !== null}
                           className="min-h-[48px] flex-1 rounded-xl border-2 border-red-700 bg-red-100 px-4 py-3 text-sm font-bold text-red-900 transition hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-70"
                         >
@@ -536,6 +475,12 @@ export default function AdminDashboard() {
 
         {activeTab === 'Member Directory' && (
           <section className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <button className="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white" onClick={() => setSelectedMember({})}>+ Add member</button>
+              <button className="min-h-11 rounded-xl bg-blue-950 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={loadingMembers || membersFailed || !filteredMembers.length}
+                onClick={() => exportDirectory(filteredMembers)}>Export CSV ({filteredMembers.length})</button>
+              <p className="text-xs text-slate-600">Exports matching members and contact details. Keep the file private.</p>
+            </div>
             <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <input
                 type="text"
@@ -609,7 +554,7 @@ export default function AdminDashboard() {
                           <td className="rounded-r-xl border border-slate-200 px-3 py-3">
                             <button
                               type="button"
-                              onClick={() => openMemberDetails(member)}
+                              onClick={() => setSelectedMember(member)}
                               className="max-lg:w-full min-h-[44px] rounded-xl border-2 border-slate-800 bg-slate-900 px-3 py-2 text-xs font-bold text-white"
                             >
                               View Details
@@ -675,74 +620,28 @@ export default function AdminDashboard() {
         </div>
       ) : null}
 
-      {selectedMember ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4">
-          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-300 bg-white p-5 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h3 className="text-xl font-extrabold text-slate-900">Member Details</h3>
-              <button
-                type="button"
-                onClick={() => setSelectedMember(null)}
-                disabled={savingTgNumber}
-                className="min-h-[44px] rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-800"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Full Name</p>
-                <p className="mt-2 text-base font-semibold text-slate-900">{selectedMember.full_name || '—'}</p>
-                <p className="text-sm text-slate-600">IC number · {selectedMember.ic_number || 'Not set'}</p>
-              </div>
-
-              <form onSubmit={saveTgNumber} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <label htmlFor="tg-num" className="text-[11px] font-bold tracking-[0.14em] text-slate-500">
-                  TG Number (optional)
-                </label>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <input
-                    id="tg-num"
-                    value={tgNumber}
-                    onChange={(event) => setTgNumber(event.target.value)}
-                    maxLength={80}
-                    disabled={savingTgNumber}
-                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3"
-                  />
-                  <button
-                    type="submit"
-                    disabled={savingTgNumber || tgNumber.trim() === (selectedMember.tg_num ?? '')}
-                    className="min-h-[44px] rounded-xl bg-slate-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-50"
-                  >
-                    {savingTgNumber ? 'Saving…' : 'Save TG Number'}
-                  </button>
-                </div>
-                {tgNumberFeedback && (
-                  <p role={tgNumberFeedback.error ? 'alert' : 'status'} className={`mt-2 text-sm ${tgNumberFeedback.error ? 'text-red-700' : 'text-emerald-800'}`}>
-                    {tgNumberFeedback.message}
-                  </p>
-                )}
-              </form>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Home Address</p>
-                <p className="mt-2 text-base font-semibold text-slate-900">{selectedMember.home_address || '—'}</p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Emergency Contact Name</p>
-                <p className="mt-2 text-base font-semibold text-slate-900">{selectedMember.emergency_contact_name || '—'}</p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Emergency Contact Phone</p>
-                <p className="mt-2 text-base font-semibold text-slate-900">{selectedMember.emergency_contact_phone || '—'}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <PortalNav tabs={TAB_OPTIONS} active={activeTab} select={tab => { setActiveTab(tab); window.scrollTo(0, 0); }} />
+      {selectedMember && <MemberEditor member={selectedMember} close={() => setSelectedMember(null)} saved={message => {
+        setSelectedMember(null);
+        setError('');
+        setSuccess(message);
+        setLoadingMembers(true);
+        if (selectedMember.id == null) { setStatusFilter('All'); setMemberSearch(''); }
+        loadMembers().finally(() => setLoadingMembers(false));
+        window.scrollTo(0, 0);
+      }} />}
+      {rejecting && <Modal title="Reject renewal" close={() => setRejecting(null)}>
+        <form onSubmit={event => {
+          event.preventDefault();
+          handleReject(rejecting, new FormData(event.currentTarget).get('reason'));
+        }}>
+          <p>{rejecting.profiles?.full_name}</p>
+          <label className="block py-3">Reason shown to the member
+            <textarea required name="reason" className="mt-2 w-full rounded-xl border p-3" />
+          </label>
+          <button className="min-h-11 rounded-xl bg-red-700 px-4 font-bold text-white">Reject renewal</button>
+        </form>
+      </Modal>}
     </main>
   );
 }

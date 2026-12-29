@@ -6,7 +6,7 @@ import { createRecoveryClient, supabase } from '../lib/supabase.js';
 const FIELD_CLASS = 'mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-3';
 const REQUEST_SENT = 'If there is an account for that email, you will receive a password reset link.';
 
-export default function PasswordRecovery({ reset = false }) {
+export default function PasswordRecovery({ reset = false, invite = false }) {
   const { hash } = useLocation();
   const tokenHash = reset ? new URLSearchParams(hash.slice(1)).get('token_hash') : null;
   const [busy, setBusy] = useState(false);
@@ -36,10 +36,10 @@ export default function PasswordRecovery({ reset = false }) {
           const client = createRecoveryClient();
           const { data, error: verifyError } = await client.auth.verifyOtp({
             token_hash: tokenHash,
-            type: 'recovery',
+            type: invite ? 'invite' : 'recovery',
           });
           if (verifyError || !data.session) {
-            setError('This link is invalid, expired, or already used. Request a new link.');
+            setError(invite ? 'This invitation is invalid or expired. Contact the administrator.' : 'This link is invalid, expired, or already used. Request a new link.');
             return;
           }
           verifiedSession.current = client;
@@ -69,9 +69,11 @@ export default function PasswordRecovery({ reset = false }) {
     <main className="min-h-screen bg-[#f3efe7] px-4 py-8 text-slate-900">
       <div className="mx-auto max-w-md rounded-3xl border border-slate-300 bg-white p-6 shadow-sm">
         <AssociationLogo />
-        <h1 className="mb-4 text-2xl font-extrabold">{reset ? 'Set a new password' : 'Reset your password'}</h1>
+        <h1 className="mb-4 text-2xl font-extrabold">{invite ? 'Welcome to JCNTGA' : reset ? 'Set a new password' : 'Reset your password'}</h1>
         {done ? (
           <p role="status" className="mb-4 text-sm">{reset ? 'Your password has been updated. You can now sign in.' : REQUEST_SENT}</p>
+        ) : invite && !tokenHash ? (
+          <p role="alert">Open the link from your invitation email.</p>
         ) : reset && !tokenHash ? (
           <p role="alert" className="mb-4 text-sm">Open the link from your reset email, or <Link className="font-semibold underline" to="/forgot-password">request a new link</Link>.</p>
         ) : (
@@ -94,7 +96,7 @@ export default function PasswordRecovery({ reset = false }) {
             <button disabled={busy} className="min-h-12 w-full rounded-xl border-2 border-blue-800 bg-blue-100 px-4 text-sm font-bold text-blue-900 disabled:opacity-60">
               {busy ? 'Please wait…' : reset ? 'Save new password' : 'Send reset link'}
             </button>
-            {reset && error && <Link to="/forgot-password" className="block text-sm underline">Request a new reset link</Link>}
+            {reset && !invite && error && <Link to="/forgot-password" className="block text-sm underline">Request a new reset link</Link>}
           </form>
         )}
         <Link className="text-sm font-semibold underline" to="/login">Back to sign in</Link>

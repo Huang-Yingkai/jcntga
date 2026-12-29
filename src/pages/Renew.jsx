@@ -1,4 +1,4 @@
-import AssociationLogo from '../components/AssociationLogo.jsx';
+import { PortalHeader, PortalNav } from '../components/PortalUI.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { latestRenewal } from '../lib/membership.js';
@@ -87,12 +87,8 @@ export default function Renew() {
 
   return (
     <main className="min-h-screen bg-[#f8f3ea] pb-24 text-slate-900">
-      <div className="mx-auto max-w-md px-4 pb-10 pt-6">
-        <header className="mb-5">
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">JCNTGA</p>
-          <AssociationLogo />
-          <h1 className="mt-2 text-2xl font-extrabold text-slate-900">Renew Membership</h1>
-        </header>
+      <div className="mx-auto max-w-md px-4 pb-10">
+        <PortalHeader title="Renew Membership" />
 
         {request?.status === 'rejected' && <p className="mb-4 break-words rounded-xl bg-red-50 p-4 text-red-900">Previous request rejected: {request.reject_reason}. Please submit corrected proof below.</p>}
         {loadingProfile ? <p role="status">Checking renewal status…</p> : !profile ? <p role="alert">{error}</p> : request?.status === 'pending' ? (
@@ -181,34 +177,7 @@ export default function Renew() {
         )}
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 border-t border-slate-300 bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur-sm">
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
-          <Link
-            to="/dashboard"
-            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-slate-100 text-slate-900"
-          >
-            <span className="text-sm font-bold">Home</span>
-          </Link>
-          <Link
-            to="/renew"
-            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl border-2 border-amber-700 bg-amber-100 text-amber-900"
-          >
-            <span className="text-sm font-bold">Renew</span>
-          </Link>
-          <Link
-            to="/vault"
-            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-slate-100 text-slate-900"
-          >
-            <span className="text-sm font-bold">Vault</span>
-          </Link>
-          <Link
-            to="/profile"
-            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-slate-100 text-slate-900"
-          >
-            <span className="text-sm font-bold">Profile</span>
-          </Link>
-        </div>
-      </nav>
+      <PortalNav />
     </main>
   );
 }

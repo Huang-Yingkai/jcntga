@@ -53,6 +53,7 @@ export default function App() {
       <Route path="/vault" element={<Vault />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/admin" element={<AdminDashboard />} />
+      <Route path="/accept-invite" element={<PasswordRecovery key="invite" reset invite />} />
       <Route path="/book" element={<GuestCheckout />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

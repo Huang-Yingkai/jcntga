@@ -1,6 +1,6 @@
 import AnnouncementFeed from '../components/AnnouncementFeed.jsx';
 import { expiryInfo, directoryStatus, latestRenewal } from '../lib/membership.js';
-import AssociationLogo from '../components/AssociationLogo.jsx';
+import { PortalHeader, PortalNav } from '../components/PortalUI.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { downloadReceipt, generateReceipt, listReceiptRenewals } from '../lib/receipts.js';
@@ -180,26 +180,8 @@ export default function Dashboard() {
 
   return (
     <main className="min-h-screen bg-[#f6f1e8] pb-24 text-slate-900">
-      <div className="mx-auto max-w-md px-4 pb-8 pt-6">
-        <header className="mb-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">JCNTGA</p>
-            <AssociationLogo />
-            <h1 className="mt-2 text-2xl font-extrabold text-slate-900">Dashboard</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="rounded-full border-2 border-blue-800 bg-blue-100 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-blue-900">
-              {loading ? 'Loading' : formatStatus(memberStatus)}
-            </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="min-h-[44px] rounded-xl border-2 border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-white"
-            >
-              Sign Out
-            </button>
-          </div>
-        </header>
+      <div className="mx-auto max-w-md px-4 pb-8">
+        <PortalHeader title="Dashboard" signOut={handleSignOut} />
 
         {loadError ? (
           <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{loadError}</div>
@@ -264,34 +246,7 @@ export default function Dashboard() {
         {profile.id && profile.role === 'member' && <OfficialReceipts key={profile.id} userId={profile.id} />}
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 border-t border-slate-300 bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur-sm">
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
-          <Link
-            to="/dashboard"
-            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl border-2 border-blue-800 bg-blue-100 text-blue-900 font-bold"
-          >
-            <span className="text-sm font-bold">Home</span>
-          </Link>
-          <Link
-            to="/renew"
-            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-amber-100 text-amber-900"
-          >
-            <span className="text-sm font-bold">Renew</span>
-          </Link>
-          <Link
-            to="/vault"
-            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-slate-100 text-slate-900"
-          >
-            <span className="text-sm font-bold">Vault</span>
-          </Link>
-          <Link
-            to="/profile"
-            className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-slate-100 text-slate-900"
-          >
-            <span className="text-sm font-bold">Profile</span>
-          </Link>
-        </div>
-      </nav>
+      <PortalNav />
     </main>
   );
 }
